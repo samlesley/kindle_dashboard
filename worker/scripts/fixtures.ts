@@ -136,13 +136,36 @@ export function sampleRss(headline: string): string {
 }
 
 /** A fetch that serves the sample forecast, RSS feed and week plan (2026-W41 only). */
-export function fixtureFetch(opts: { headline?: string; forecast?: ForecastData; plan?: string | null } = {}): typeof fetch {
+// A made-up messages file (the real one is in the private training repo).
+export const SAMPLE_MESSAGES = `# messages
+
+chance: 40%
+
+## 08:00-11:00
+- good morning sunshine
+- guten morgen
+
+## 21:00-24:00
+- sleep well
+
+## 14 feb
+- happy valentines day
+
+## birthday 1 apr
+- happy birthday
+- love you
+`;
+
+export function fixtureFetch(
+  opts: { headline?: string; forecast?: ForecastData; plan?: string | null; messages?: string } = {},
+): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url.includes("open-meteo.com")) return Response.json(opts.forecast ?? sampleForecast());
     if (url.includes("bbci.co.uk")) return new Response(sampleRss(opts.headline ?? SAMPLE_HEADLINE));
     const plan = opts.plan === undefined ? SAMPLE_PLAN : opts.plan;
     if (url.startsWith("https://api.github.com/") && url.includes("/2026-W41.md") && plan !== null) return new Response(plan);
+    if (url.startsWith("https://api.github.com/") && url.includes("/messages.md") && opts.messages) return new Response(opts.messages);
     if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url)) return Response.json({ private: true });
     return new Response("not found", { status: 404 });
   }) as typeof fetch;

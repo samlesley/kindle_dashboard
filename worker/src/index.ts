@@ -1,9 +1,11 @@
 // Cloudflare Worker entry point: GET /?k=TOKEN[&batt=82&next=06:54] -> PNG.
 
+import birthdayPicture from "../assets/birthday-cat.bin";
 import fontData from "../fonts/VT323-Regular.ttf";
 import type { Env } from "./config";
 import { handleRequest } from "./handler";
 import { loadFont } from "./render";
+import { setBirthdayPicture } from "./render/art";
 import { warmUp } from "./render/warmup";
 
 interface ExecutionContext {
@@ -12,6 +14,7 @@ interface ExecutionContext {
 
 // Global scope runs once per isolate, at startup (see render/warmup.ts).
 const font = loadFont(fontData);
+setBirthdayPicture(birthdayPicture);
 try {
   warmUp(font);
 } catch (err) {

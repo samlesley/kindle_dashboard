@@ -4,6 +4,7 @@
 import type { WaitUntil } from "./cache";
 import { loadConfig, parseScenario, type Env } from "./config";
 import { gatherDashboard } from "./dashboard";
+import { parseForce } from "./messages";
 import { renderDashboardPng } from "./render";
 import type { Font } from "./render/text";
 
@@ -45,6 +46,7 @@ export async function handleRequest(
     battery: url.searchParams.get("batt"),
     next: url.searchParams.get("next"),
     scenario: parseScenario(url.searchParams.get("mock")),
+    message: parseForce(url.searchParams.get("message")),
   });
 
   if (url.searchParams.get("format") === "json") {

@@ -290,7 +290,12 @@ export interface PlanSource {
  * repository given a token with read access to its contents.
  */
 export async function fetchWeekPlan(src: PlanSource, week: string, fetchFn: typeof fetch): Promise<string | null> {
-  const path = `${src.dir.replace(/^\/+|\/+$/g, "")}/${week}.md`.split("/").map(encodeURIComponent).join("/");
+  return fetchRepoFile(src, `${src.dir.replace(/^\/+|\/+$/g, "")}/${week}.md`, fetchFn);
+}
+
+/** A file from the training repository, or null if it doesn't exist. */
+export async function fetchRepoFile(src: Omit<PlanSource, "dir">, file: string, fetchFn: typeof fetch): Promise<string | null> {
+  const path = file.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
   const url = `https://api.github.com/repos/${src.repo}/contents/${path}?ref=${encodeURIComponent(src.branch)}`;
   const headers: Record<string, string> = {
     accept: "application/vnd.github.raw+json",

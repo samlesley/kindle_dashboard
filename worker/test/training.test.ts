@@ -114,7 +114,7 @@ describe("in the dashboard", () => {
       if (String(input).includes("github")) seen.push({ url: String(input), auth: new Headers(init?.headers).get("authorization") });
       return inner(input, init);
     }) as typeof fetch;
-    const model = await (await get({ ...env, GITHUB_TOKEN: "gh-test" }, f)).json();
+    const model = await (await get({ ...env, GITHUB_TOKEN: "gh-test", MESSAGES_FILE: "" }, f)).json();
     expect(seen).toEqual([
       {
         url: "https://api.github.com/repos/someone/training/contents/training-hq/plan/weeks/2026-W41.md?ref=main",

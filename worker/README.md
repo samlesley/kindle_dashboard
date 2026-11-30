@@ -63,10 +63,11 @@ https://kindle-dashboard.<your-subdomain>.workers.dev/?k=<ACCESS_TOKEN>&batt=<0-
 | `k` | Required. Must match the `ACCESS_TOKEN` secret, otherwise the response is `403`. |
 | `batt` | Battery %, shown in the footer (`BATT 82%`). Optional. |
 | `next` | Next refresh time, shown in the footer (`NEXT 06:54`). Optional. |
+| `mock` | `normal`, `delayed` or `cancelled`. Overrides `MOCK_SCENARIO` while trains are in mock mode. |
+| `message` | `show` shows a message now even if today's roll says no; `birthday` shows the birthday card. For checking how they look (see [Messages](#messages-and-the-birthday-card)). |
+| `format=json` | Returns the data behind the image instead of the PNG, for debugging. |
 
 The footer also shows when the image was drawn (`UPDATED 06:44`).
-| `mock` | `normal`, `delayed` or `cancelled`. Overrides `MOCK_SCENARIO` while trains are in mock mode. |
-| `format=json` | Returns the data behind the image instead of the PNG, for debugging. |
 
 Responses are `image/png` with `cache-control: no-store`. If an upstream API
 fails, its section is marked as unavailable and the rest is drawn as normal
@@ -102,7 +103,8 @@ Needs Node.js 22 or later (Wrangler requires it).
 ```sh
 cd worker
 npm install
-npm run preview        # writes preview/normal.png, delayed.png, cancelled.png, unavailable.png
+npm run preview        # writes preview/normal.png, delayed.png, cancelled.png, unavailable.png,
+                       # message.png and birthday.png
 ```
 
 The preview uses offline sample data (Fri 09 Oct, 06:44, the same numbers as
@@ -199,9 +201,10 @@ ignores). Neither is ever written to `wrangler.toml`.
 | `PLAN_REPO` | `samlesley/training` | GitHub repository holding the training plan. Empty hides the training section. |
 | `PLAN_BRANCH` | `main` | Branch to read it from. |
 | `PLAN_DIR` | `training-hq/plan/weeks` | Folder of weekly plan files, one per ISO week (`2026-W48.md`). |
+| `MESSAGES_FILE` | `messages.md` | The messages file in `PLAN_REPO` (see [Messages](#messages-and-the-birthday-card)). Empty switches messages off. |
 
 Secrets: `ACCESS_TOKEN` (required), `RDM_KEY` (for live trains), `GITHUB_TOKEN`
-(for the training plan, because its repository is private).
+(for the training plan and messages, because their repository is private).
 
 ## What each section shows
 
@@ -283,22 +286,79 @@ cached for 30 minutes. It wraps onto two lines when there's room.
 
 **Times:** all times are Europe/London, with BST handled automatically.
 
+## Messages and the birthday card
+
+| Message | Birthday card |
+| --- | --- |
+| ![](preview/message.png) | ![](preview/birthday.png) |
+
+Now and then a short message shows between the first and second trains,
+between two small hearts. The messages are in `MESSAGES_FILE` in the
+private training repository, so they never appear in this public one, and
+editing them needs no redeploy (changes show within half an hour):
+
+```markdown
+chance: 40%
+
+## 08:00-11:00
+- good morning
+- hello
+
+## 21:00-24:00
+- sleep well
+
+## 14 feb
+- happy valentines day
+
+## birthday 1 apr
+- happy birthday
+- a line under the picture
+```
+
+- **`## HH:MM-HH:MM`** is a time window. Each window gets one roll a day, with
+  the `chance` given (40% if left out). If it comes up, one of its lines
+  shows from the first refresh in the window until the window ends, the same
+  on every refresh. A window can run past midnight (`22:00-02:00`). A window
+  never shows the same line twice in a row.
+- **`## 14 feb`** shows its line all day, every year, in place of the windows.
+- **`## birthday 12 jun`** replaces the whole screen for the day with a card:
+  bunting, balloons, cake and a calico cat in a party hat. The first line is
+  the title. Any further lines take turns underneath through the day. The
+  date and time band stays, because the Kindle pastes the clock into it.
+- Lines are drawn as written, in lowercase if written that way (the rest of
+  the dashboard is upper case). Anything that isn't a heading, a `- ` line or
+  `chance:` is ignored.
+
+Nothing is stored: the date and the window decide whether a message shows
+and which one. If the file can't be read, no message shows and the rest of
+the screen is drawn as normal. Rows squeezed by a message (and a service
+message) get smaller text.
+
+The card's picture is `assets/birthday-cat.svg`. After editing it, run `npm
+run art` to remake `assets/birthday-cat.bin`, the greyscale copy the Worker
+draws (this needs Playwright and Chromium; see `scripts/art.ts`). The card
+takes about 12 ms of CPU to draw, a little over the free plan's 10 ms, but
+only on that one day.
+
 ## Files
 
 ```
 src/index.ts          Worker entry: loads the font, warms up, handles requests
 src/handler.ts        token check, query parameters, PNG / JSON response
-src/dashboard.ts      gathers trains, weather, headline; each can fail alone
+src/dashboard.ts      gathers trains, weather, headline, messages; each can fail alone
 src/trains/ldb.ts     Live Departure Board client and row selection
 src/trains/mock.ts    sample boards (normal / delayed / cancelled)
 src/weather.ts        Open-Meteo client, summary, boxes, strip, outlook
 src/headline.ts       BBC RSS
 src/training.ts       training plan: GitHub fetch, front matter reader, the day's line
+src/messages.ts       messages file reader, the daily rolls, the birthday card
 src/cache.ts          memory → KV (or Cache API) read-through cache
 src/layout.ts         all positions and sizes
 src/clock.ts          clock digit and offline note images and positions for the Kindle
-src/render/*          TrueType reader, rasteriser, canvas, PNG encoder, warm-up
+src/render/*          TrueType reader, rasteriser, canvas, PNG encoder, pictures, warm-up
 scripts/preview.ts    npm run preview
 scripts/clock.ts      npm run clock: writes kindle/dashboard/clock/
+scripts/art.ts        npm run art: assets/birthday-cat.svg -> .bin
+assets/               the birthday card's picture
 scripts/fixtures.ts   offline sample data (also used by tests)
 ```
