@@ -1,6 +1,7 @@
 // Writes sample dashboard PNGs to preview/ without deploying anything.
 //
-//   npm run preview         offline sample data at Fri 09 Oct 06:44
+//   npm run preview         offline sample data at Fri 09 Oct 06:44, plus a
+//                           message between the trains and the birthday card
 //   npm run preview:live    real Open-Meteo + BBC data at the current time
 //                           (trains stay mock unless RDM_KEY is set in your shell)
 
@@ -11,13 +12,15 @@ import { clearMemoryCache } from "../src/cache";
 import { loadConfig, type Env, type MockScenario } from "../src/config";
 import { gatherDashboard } from "../src/dashboard";
 import { loadFont, renderDashboardPng } from "../src/render";
-import { failingFetch, fixtureFetch, SAMPLE_LONG_HEADLINE, SAMPLE_TIME } from "./fixtures";
+import { setBirthdayPicture } from "../src/render/art";
+import { failingFetch, fixtureFetch, SAMPLE_LONG_HEADLINE, SAMPLE_MESSAGES, SAMPLE_TIME } from "./fixtures";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "preview");
 mkdirSync(outDir, { recursive: true });
 
 const font = loadFont(readFileSync(join(root, "fonts", "VT323-Regular.ttf")));
+setBirthdayPicture(readFileSync(join(root, "assets", "birthday-cat.bin")));
 const live = process.argv.includes("--live");
 
 // Defaults from wrangler.toml [vars].
@@ -51,6 +54,14 @@ if (live) {
     const fetchFn = fixtureFetch({ headline: scenario === "delayed" ? SAMPLE_LONG_HEADLINE : undefined });
     const model = await gatherDashboard({ ...cfg, liveTrains: false }, { fetch: fetchFn }, SAMPLE_TIME, { ...params, scenario });
     await write(scenario, renderDashboardPng(font, model));
+  }
+
+  // A message between the first two trains, and the birthday card.
+  for (const message of ["show", "birthday"] as const) {
+    clearMemoryCache();
+    const fetchFn = fixtureFetch({ messages: SAMPLE_MESSAGES });
+    const model = await gatherDashboard({ ...cfg, liveTrains: false }, { fetch: fetchFn }, SAMPLE_TIME, { ...params, message });
+    await write(message === "show" ? "message" : "birthday", renderDashboardPng(font, model));
   }
 
   // Every upstream failing: shows how missing sections are marked.

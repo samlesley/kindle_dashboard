@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1072" height="1258" viewBox="0 0 1072 1258">
+  <!--
+    The birthday card's picture: a calico cat in a party hat beside a cake,
+    with balloons and bunting. Drawn for a greyscale e-ink screen, so the
+    calico's orange is light grey. The space from y=135 to y=400 is left
+    empty for the title, which the Worker draws on top.
+
+    After editing, run `npm run art` to remake birthday-cat.bin.
+  -->
+  <defs>
+    <clipPath id="head"><ellipse cx="400" cy="700" rx="170" ry="140"/></clipPath>
+    <clipPath id="body"><path d="M300 790 C215 860 195 1000 212 1105 Q218 1135 262 1135 L538 1135 Q582 1135 588 1105 C605 1000 585 860 500 790 Z"/></clipPath>
+    <clipPath id="hat"><path d="M342 588 Q400 606 462 580 L432 408 Z"/></clipPath>
+  </defs>
+  <rect width="1072" height="1258" fill="#fff"/>
+
+  <g stroke="#000" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+
+    <!-- bunting -->
+    <path d="M0 20 Q268 115 536 20 Q804 115 1072 20" fill="none" stroke-width="5"/>
+    <path d="M26 28 L82 39 L54 106 Z" fill="#1c1c1c"/>
+    <path d="M111 46 L167 52 L139 121 Z" fill="#a8a8a8"/>
+    <path d="M197 56 L253 57 L225 129 Z" fill="#fff"/>
+    <path d="M283 58 L339 55 L311 129 Z" fill="#1c1c1c"/>
+    <path d="M369 53 L425 45 L397 121 Z" fill="#a8a8a8"/>
+    <path d="M454 40 L510 27 L482 105 Z" fill="#fff"/>
+    <path d="M562 28 L618 39 L590 106 Z" fill="#1c1c1c"/>
+    <path d="M647 46 L703 52 L675 121 Z" fill="#a8a8a8"/>
+    <path d="M733 56 L789 57 L761 129 Z" fill="#fff"/>
+    <path d="M819 58 L875 55 L847 129 Z" fill="#1c1c1c"/>
+    <path d="M905 53 L961 45 L933 121 Z" fill="#a8a8a8"/>
+    <path d="M990 40 L1046 27 L1018 105 Z" fill="#fff"/>
+
+    <!-- confetti -->
+    <g stroke-width="4">
+      <rect x="560" y="470" width="22" height="12" fill="#1c1c1c" transform="rotate(25 571 476)"/>
+      <rect x="610" y="590" width="22" height="12" fill="#a8a8a8" transform="rotate(-30 621 596)"/>
+      <rect x="230" y="470" width="22" height="12" fill="#a8a8a8" transform="rotate(40 241 476)"/>
+      <rect x="60" y="860" width="22" height="12" fill="#1c1c1c" transform="rotate(-15 71 866)"/>
+      <rect x="990" y="860" width="22" height="12" fill="#1c1c1c" transform="rotate(35 1001 866)"/>
+      <rect x="640" y="760" width="22" height="12" fill="#fff" transform="rotate(10 651 766)"/>
+      <circle cx="660" cy="480" r="9" fill="#a8a8a8"/>
+      <circle cx="180" cy="560" r="9" fill="#1c1c1c"/>
+      <circle cx="600" cy="850" r="9" fill="#a8a8a8"/>
+      <circle cx="1010" cy="1000" r="9" fill="#fff"/>
+      <circle cx="80" cy="1060" r="9" fill="#a8a8a8"/>
+      <circle cx="40" cy="470" r="9" fill="#fff"/>
+    </g>
+
+    <!-- balloon strings (behind everything else) -->
+    <path d="M130 718 C150 780 110 830 160 880 C200 920 180 960 240 990" fill="none" stroke-width="4"/>
+    <path d="M790 772 C770 830 760 880 735 930 C720 960 725 985 720 1005" fill="none" stroke-width="4"/>
+    <path d="M920 720 C940 790 925 840 940 900 C950 950 935 980 940 1005" fill="none" stroke-width="4"/>
+    <path d="M870 612 C850 680 880 730 900 790 C915 840 905 900 915 1005" fill="none" stroke-width="4"/>
+
+    <!-- balloons -->
+    <ellipse cx="870" cy="540" rx="55" ry="68" fill="#1c1c1c"/>
+    <path d="M862 606 L878 606 L870 616 Z" fill="#1c1c1c"/>
+    <ellipse cx="790" cy="690" rx="62" ry="76" fill="#a8a8a8"/>
+    <path d="M781 764 L799 764 L790 776 Z" fill="#a8a8a8"/>
+    <ellipse cx="920" cy="640" rx="62" ry="76" fill="#fff"/>
+    <path d="M911 714 L929 714 L920 726 Z" fill="#fff"/>
+    <ellipse cx="130" cy="640" rx="58" ry="72" fill="#a8a8a8"/>
+    <path d="M121 710 L139 710 L130 722 Z" fill="#a8a8a8"/>
+    <g fill="none" stroke="#fff" stroke-width="9">
+      <path d="M838 520 Q842 495 860 485"/>
+      <path d="M755 670 Q760 640 780 630"/>
+      <path d="M98 620 Q102 592 120 582"/>
+    </g>
+    <path d="M885 620 Q890 590 908 580" fill="none" stroke="#a8a8a8" stroke-width="9"/>
+
+    <!-- floor shadow -->
+    <ellipse cx="560" cy="1140" rx="470" ry="22" fill="#e2e2e2" stroke="none"/>
+
+    <!-- tail, curling up on the left -->
+    <path d="M240 1105 C120 1120 95 1010 150 960 C175 938 170 905 140 898" fill="none" stroke-width="54"/>
+    <path d="M240 1105 C120 1120 95 1010 150 960 C175 938 170 905 140 898" fill="none" stroke="#a8a8a8" stroke-width="40"/>
+    <path d="M160 945 C175 930 168 905 140 898" fill="none" stroke="#1c1c1c" stroke-width="40"/>
+
+    <!-- body -->
+    <path d="M300 790 C215 860 195 1000 212 1105 Q218 1135 262 1135 L538 1135 Q582 1135 588 1105 C605 1000 585 860 500 790 Z" fill="#fff"/>
+    <g clip-path="url(#body)" stroke="none">
+      <ellipse cx="575" cy="975" rx="95" ry="150" fill="#a8a8a8"/>
+      <ellipse cx="225" cy="1060" rx="70" ry="95" fill="#1c1c1c"/>
+      <ellipse cx="545" cy="1100" rx="60" ry="45" fill="#1c1c1c"/>
+    </g>
+    <path d="M300 790 C215 860 195 1000 212 1105 Q218 1135 262 1135 L538 1135 Q582 1135 588 1105 C605 1000 585 860 500 790 Z" fill="none"/>
+    <!-- front legs and paws -->
+    <path d="M372 950 Q382 1050 372 1120" fill="none"/>
+    <path d="M428 950 Q418 1050 428 1120" fill="none"/>
+    <ellipse cx="338" cy="1128" rx="46" ry="22" fill="#fff"/>
+    <ellipse cx="462" cy="1128" rx="46" ry="22" fill="#fff"/>
+    <path d="M325 1118 L325 1134 M350 1118 L350 1134 M449 1118 L449 1134 M474 1118 L474 1134" stroke-width="5"/>
+
+    <!-- ears -->
+    <path d="M262 625 L258 505 L362 570 Z" fill="#1c1c1c"/>
+    <path d="M282 598 L280 540 L338 575 Z" fill="#6e6e6e" stroke="none"/>
+    <path d="M538 625 L542 505 L438 570 Z" fill="#a8a8a8"/>
+    <path d="M518 598 L520 540 L462 575 Z" fill="#fff" stroke="none"/>
+
+    <!-- head, with a black patch on the left and an orange one on the right -->
+    <ellipse cx="400" cy="700" rx="170" ry="140" fill="#fff"/>
+    <g clip-path="url(#head)" stroke="none">
+      <ellipse cx="285" cy="600" rx="120" ry="72" fill="#1c1c1c" transform="rotate(-12 285 600)"/>
+      <ellipse cx="535" cy="625" rx="105" ry="72" fill="#a8a8a8"/>
+    </g>
+    <ellipse cx="400" cy="700" rx="170" ry="140" fill="none"/>
+
+    <!-- face: happy closed eyes, blush, nose, mouth, whiskers -->
+    <path d="M305 722 Q335 688 365 722" fill="none" stroke-width="10"/>
+    <path d="M435 722 Q465 688 495 722" fill="none" stroke-width="10"/>
+    <ellipse cx="298" cy="764" rx="26" ry="14" fill="#d6d6d6" stroke="none"/>
+    <ellipse cx="502" cy="764" rx="26" ry="14" fill="#d6d6d6" stroke="none"/>
+    <path d="M386 742 L414 742 L400 757 Z" fill="#6e6e6e" stroke-width="5"/>
+    <path d="M400 757 L400 766 M374 764 Q387 782 400 766 Q413 782 426 764" fill="none" stroke-width="6"/>
+    <g stroke-width="5">
+      <path d="M285 745 L195 728 M285 762 L190 765 M288 779 L200 802"/>
+      <path d="M515 745 L605 728 M515 762 L610 765 M512 779 L600 802"/>
+    </g>
+
+    <!-- party hat with dots and a pompom -->
+    <path d="M342 588 Q400 606 462 580 L432 408 Z" fill="#fff"/>
+    <g clip-path="url(#hat)" stroke="none" fill="#1c1c1c">
+      <circle cx="372" cy="566" r="11"/>
+      <circle cx="430" cy="560" r="11"/>
+      <circle cx="405" cy="515" r="11"/>
+      <circle cx="430" cy="470" r="10"/>
+      <circle cx="395" cy="575" r="0"/>
+    </g>
+    <path d="M342 588 Q400 606 462 580" fill="none" stroke-width="7"/>
+    <path d="M348 592 L362 576 L376 597 L390 580 L404 600 L418 582 L432 598 L446 578 L458 590" fill="#a8a8a8" stroke-width="5"/>
+    <circle cx="432" cy="402" r="24" fill="#a8a8a8"/>
+
+    <!-- cake -->
+    <ellipse cx="830" cy="1130" rx="170" ry="24" fill="#fff"/>
+    <path d="M695 990 L695 1112 Q830 1138 965 1112 L965 990 Z" fill="#d6d6d6"/>
+    <path d="M695 990 L695 1030 Q712 1058 728 1030 Q746 1066 764 1030 Q782 1052 800 1030 Q820 1070 840 1030 Q858 1056 876 1030 Q894 1064 912 1030 Q930 1052 948 1030 Q957 1046 965 1030 L965 990 Z" fill="#fff"/>
+    <ellipse cx="830" cy="990" rx="135" ry="28" fill="#fff"/>
+    <g stroke="none" fill="#1c1c1c">
+      <circle cx="725" cy="1085" r="8"/>
+      <circle cx="770" cy="1098" r="8"/>
+      <circle cx="815" cy="1090" r="8"/>
+      <circle cx="860" cy="1100" r="8"/>
+      <circle cx="905" cy="1088" r="8"/>
+      <circle cx="945" cy="1080" r="8"/>
+    </g>
+    <!-- candles and flames -->
+    <g>
+      <rect x="771" y="912" width="18" height="80" fill="#fff"/>
+      <rect x="821" y="902" width="18" height="90" fill="#a8a8a8"/>
+      <rect x="871" y="912" width="18" height="80" fill="#fff"/>
+      <path d="M780 905 Q800 880 780 852 Q760 880 780 905 Z" fill="#fff"/>
+      <path d="M830 895 Q850 870 830 842 Q810 870 830 895 Z" fill="#fff"/>
+      <path d="M880 905 Q900 880 880 852 Q860 880 880 905 Z" fill="#fff"/>
+      <path d="M780 898 Q789 885 780 870 Q771 885 780 898 Z" fill="#a8a8a8" stroke="none"/>
+      <path d="M830 888 Q839 875 830 860 Q821 875 830 888 Z" fill="#a8a8a8" stroke="none"/>
+      <path d="M880 898 Q889 885 880 870 Q871 885 880 898 Z" fill="#a8a8a8" stroke="none"/>
+    </g>
+  </g>
+</svg>

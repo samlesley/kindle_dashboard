@@ -4,7 +4,7 @@
 // code compiled here keeps each request's CPU time down.
 
 import type { DashboardModel } from "../dashboard";
-import { FONT_SIZES } from "../layout";
+import { FONT_SIZES, NOTE_SIZE } from "../layout";
 import { londonTime } from "../time";
 import { renderDashboardPng } from ".";
 import type { Font } from "./text";
@@ -13,6 +13,9 @@ const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^
 // Sizes above this only show times, the date and weather figures.
 const LARGE = 55;
 const LARGE_CHARS = " 0123456789:-.\u00b0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// The messages are the only lowercase text, apart from the birthday card
+// (one day a year, so its glyphs are left to be drawn when needed).
+const NOTE_CHARS = "abcdefghijklmnopqrstuvwxyz\u00e4\u00f6\u00fc\u00df";
 
 function sampleModel(): DashboardModel {
   return {
@@ -48,6 +51,7 @@ function sampleModel(): DashboardModel {
       },
     },
     headline: { ok: true, data: "[TOP STORY HEADLINE FROM THE BBC NEWS FEED]" },
+    surprise: { kind: "note", text: "good morning" },
     training: {
       ok: true,
       data: {
@@ -68,6 +72,7 @@ function sampleModel(): DashboardModel {
 export function warmUp(font: Font): void {
   font.prepare(CHARS, FONT_SIZES.filter((s) => s <= LARGE));
   font.prepare(LARGE_CHARS, FONT_SIZES.filter((s) => s > LARGE));
+  font.prepare(NOTE_CHARS, [NOTE_SIZE]);
   const model = sampleModel();
   for (let i = 0; i < 3; i++) renderDashboardPng(font, model);
 }

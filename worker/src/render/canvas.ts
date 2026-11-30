@@ -54,6 +54,19 @@ export class Canvas {
     this.dashedVLine(x + w - thickness, y, y + h, thickness, dash, gap, value);
   }
 
+  /** Copy a greyscale picture with its top left corner at x, y. */
+  drawPicture(pic: { width: number; height: number; data: Uint8Array }, x: number, y: number): void {
+    const x0 = Math.max(0, x);
+    const x1 = Math.min(this.width, x + pic.width);
+    if (x1 <= x0) return;
+    for (let py = 0; py < pic.height; py++) {
+      const cy = y + py;
+      if (cy < 0 || cy >= this.height) continue;
+      const src = py * pic.width + (x0 - x);
+      this.data.set(pic.data.subarray(src, src + (x1 - x0)), cy * this.width + x0);
+    }
+  }
+
   /** Composite a coverage mask in the given grey value. */
   blit(mask: Mask, x: number, y: number, value: number): void {
     const { width: mw, height: mh, data: m } = mask;

@@ -36,6 +36,7 @@ export interface Env {
   PLAN_REPO?: string;
   PLAN_BRANCH?: string;
   PLAN_DIR?: string;
+  MESSAGES_FILE?: string;
 }
 
 export type MockScenario = "normal" | "delayed" | "cancelled";
@@ -67,6 +68,8 @@ export interface Config {
   planBranch: string;
   /** Folder in that repository holding the <iso-week>.md plan files. */
   planDir: string;
+  /** Path in the training repository of the messages file; empty switches messages off. */
+  messagesFile: string;
 }
 
 const num = (v: unknown, fallback: number): number => {
@@ -109,5 +112,6 @@ export function loadConfig(env: Env): Config {
     planRepo: (env.PLAN_REPO ?? "").trim().replace(/^https:\/\/github\.com\//, "").replace(/\/+$/, ""),
     planBranch: (env.PLAN_BRANCH || "main").trim(),
     planDir: (env.PLAN_DIR || "training-hq/plan/weeks").trim(),
+    messagesFile: (env.MESSAGES_FILE ?? "messages.md").trim(),
   };
 }

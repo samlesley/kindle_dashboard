@@ -15,7 +15,8 @@ import {
   type Departure,
 } from "./trains/ldb";
 import { mockBoard } from "./trains/mock";
-import { addDays, buildTraining, fetchWeekPlan, isoWeekId, type TrainingView } from "./training";
+import { chooseSurprise, parseMessages, type MessageForce, type Surprise } from "./messages";
+import { addDays, buildTraining, fetchRepoFile, fetchWeekPlan, isoWeekId, type TrainingView } from "./training";
 import { buildWeather, fetchForecast, type WeatherView } from "./weather";
 
 export type Section<T> = { ok: true; data: T; asOf?: string } | { ok: false; error: string };
@@ -40,6 +41,8 @@ export interface DashboardModel {
   headline: Section<string> | null;
   /** null when no training repository is configured. */
   training: Section<TrainingView> | null;
+  /** A message between the first two trains, or the birthday card. */
+  surprise: Surprise | null;
   battery: number | null;
   nextRefresh: string | null;
   /**
@@ -62,6 +65,7 @@ export interface ClientParams {
   battery?: string | null;
   next?: string | null;
   scenario?: MockScenario;
+  message?: MessageForce;
 }
 
 const WEATHER_FRESH_MS = 3 * 60 * 60 * 1000;
@@ -72,6 +76,8 @@ const HEADLINE_KEEP_MS = 12 * 60 * 60 * 1000;
 // is used for up to a week (the file only ever covers one week anyway).
 const PLAN_FRESH_MS = 30 * 60 * 1000;
 const PLAN_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const MESSAGES_FRESH_MS = 30 * 60 * 1000;
+const MESSAGES_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function errorText(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
@@ -165,11 +171,35 @@ export async function gatherDashboard(cfg: Config, deps: Deps, at: Date, params:
       })()
     : null;
 
-  const [trains, weather, headline, training] = await Promise.allSettled([
+  // Messages are a nice extra: if the file can't be read, nothing shows.
+  const messagesTask = (async (): Promise<Surprise | null> => {
+    if (!cfg.planRepo || !cfg.messagesFile) return params.message ? chooseSurprise(parseMessages(""), now, params.message) : null;
+    const src = { repo: cfg.planRepo, branch: cfg.planBranch, token: deps.githubToken };
+    let md: string | null = null;
+    try {
+      md = (
+        await cached({
+          key: `msg:v1:${cfg.planRepo}:${cfg.planBranch}:${cfg.messagesFile}`,
+          freshMs: MESSAGES_FRESH_MS,
+          keepMs: MESSAGES_KEEP_MS,
+          now: nowMs,
+          kv: deps.kv,
+          ctx: deps.ctx,
+          fetcher: () => fetchRepoFile(src, cfg.messagesFile, deps.fetch),
+        })
+      ).value;
+    } catch (err) {
+      console.warn("messages unavailable:", errorText(err));
+    }
+    return chooseSurprise(parseMessages(md ?? ""), now, params.message);
+  })();
+
+  const [trains, weather, headline, training, surprise] = await Promise.allSettled([
     trainsTask,
     weatherTask,
     headlineTask ?? Promise.resolve(null),
     trainingTask ?? Promise.resolve(null),
+    messagesTask,
   ]);
 
   return {
@@ -198,6 +228,7 @@ export async function gatherDashboard(cfg: Config, deps: Deps, at: Date, params:
       : training.status === "fulfilled" && training.value
         ? { ok: true, data: training.value }
         : { ok: false, error: training.status === "rejected" ? errorText(training.reason) : "NO PLAN" },
+    surprise: surprise.status === "fulfilled" ? surprise.value : null,
     battery: parseBattery(params.battery),
     nextRefresh: parseNext(params.next),
   };

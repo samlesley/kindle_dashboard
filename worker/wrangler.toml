@@ -9,7 +9,7 @@ enabled = true
 # Bundle the VT323 TrueType file as an ArrayBuffer module.
 [[rules]]
 type = "Data"
-globs = ["**/*.ttf"]
+globs = ["**/*.ttf", "**/*.bin"]
 fallthrough = false
 
 # Cache for weather (3 h) and the BBC headline (30 min).
@@ -60,8 +60,11 @@ SHOW_HEADLINE = "true"
 PLAN_REPO = "samlesley/training"
 PLAN_BRANCH = "main"
 PLAN_DIR = "training-hq/plan/weeks"
+# Messages between the trains, and the birthday card: this file in PLAN_REPO
+# (see README). Empty switches them off.
+MESSAGES_FILE = "messages.md"
 
 # Secrets (never put these in this file):
 #   npx wrangler secret put ACCESS_TOKEN
 #   npx wrangler secret put RDM_KEY
-#   npx wrangler secret put GITHUB_TOKEN   (read-only access to PLAN_REPO's contents)
+#   npx wrangler secret put GITHUB_TOKEN   (read-only access to PLAN_REPO's contents, plan and messages)

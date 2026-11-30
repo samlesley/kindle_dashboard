@@ -7,6 +7,8 @@
 // whole pixels and columns of digits line up.
 
 import type { DashboardModel, TrainsData } from "./dashboard";
+import type { Surprise } from "./messages";
+import { getBirthdayPicture } from "./render/art";
 import { BLACK, Canvas, WHITE } from "./render/canvas";
 import type { Align, Font } from "./render/text";
 import type { Departure } from "./trains/ldb";
@@ -16,7 +18,12 @@ export const WIDTH = 1072;
 export const HEIGHT = 1448;
 
 /** Every text size used below, so glyphs can be prepared at startup. */
-export const FONT_SIZES = [30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5, 50, 52.5, 55, 57.5, 62.5, 67.5, 75, 100] as const;
+export const FONT_SIZES = [30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5, 50, 52.5, 55, 57.5, 62.5, 67.5, 75, 100, 112.5, 125, 137.5] as const;
+
+/** Sizes the messages and the birthday card use (they are the only lowercase text). */
+export const NOTE_SIZE = 47.5;
+export const CARD_LINE_SIZE = 55;
+export const CARD_TITLE_SIZES = [137.5, 125, 112.5, 100] as const;
 
 const L = 44; // left margin
 const R = 1028; // right margin
@@ -41,6 +48,14 @@ const STRIP_BOTTOM = 1153;
 const NOTICE_TOP = 1168;
 const FOOTER_RULE = 1398;
 const FOOTER_BASE = 1432;
+const NOTE_H = 66; // the message between the first and second trains
+
+// The birthday card, below the date/time band. The picture leaves
+// CARD_TITLE_TOP to CARD_TITLE_BOTTOM (from its top) empty for the title.
+const CARD_TOP = BAND_TOP + BAND_H;
+const CARD_TITLE_TOP = 150;
+const CARD_TITLE_BOTTOM = 395;
+const CARD_LINE_BASE = 1412;
 
 // The time in the top right. The Kindle keeps it current between fetches by
 // pasting one small image per digit over it (see clockCells below and
@@ -64,6 +79,13 @@ class Painter {
 
   text(s: string, x: number, y: number, size: number, color = BLACK, align: Align = "left", maxWidth?: number): number {
     let t = this.font.clean(s.toUpperCase());
+    if (maxWidth !== undefined) t = this.font.fit(t, size, maxWidth);
+    return this.font.draw(this.c, t, x, y, size, color, align);
+  }
+
+  /** Text as written, not upper-cased (the messages and the birthday card). */
+  plain(s: string, x: number, y: number, size: number, color = BLACK, align: Align = "left", maxWidth?: number): number {
+    let t = this.font.clean(s);
     if (maxWidth !== undefined) t = this.font.fit(t, size, maxWidth);
     return this.font.draw(this.c, t, x, y, size, color, align);
   }
@@ -118,6 +140,11 @@ export function drawDashboard(font: Font, m: DashboardModel): Canvas {
   frame = c.data;
   const p = new Painter(c, font);
 
+  if (m.surprise?.kind === "birthday") {
+    drawBirthday(p, m, m.surprise.title, m.surprise.line);
+    return c;
+  }
+
   drawHeader(p, m);
   drawTrains(p, m);
   const noticeBottom = drawWeather(p, m);
@@ -129,7 +156,11 @@ export function drawDashboard(font: Font, m: DashboardModel): Canvas {
 function drawHeader(p: Painter, m: DashboardModel): void {
   p.text("P140 TRAINS+WX", L, TOP_LINE, 30);
   p.text(m.trainSource === "live" ? "NRE DARWIN / OPEN-METEO" : "MOCK TRAINS / OPEN-METEO", R, TOP_LINE, 30, BLACK, "right");
+  drawBand(p, m);
+}
 
+/** The reversed-out date and time. The Kindle pastes clock digits into it, so the birthday card keeps it too. */
+function drawBand(p: Painter, m: DashboardModel): void {
   p.c.fillRect(L, BAND_TOP, CW, BAND_H, BLACK);
   p.text(m.now.weekday, L + 24, BAND_TOP + 37, 37.5, WHITE);
   p.text(m.now.dayMonth, L + 24, BAND_TOP + BAND_H - 16, 100, WHITE);
@@ -222,14 +253,44 @@ function drawTrains(p: Painter, m: DashboardModel): void {
   p.c.hLine(L, R, ROWS_TOP - 3, 3, BLACK);
   p.c.hLine(L, R, ROWS_BOTTOM, 3, BLACK);
 
+  const note = m.surprise?.kind === "note" ? m.surprise.text : null;
   if (!m.trains.ok) {
-    p.unavailable(ROWS_TOP + 14, ROWS_BOTTOM - 14, "TRAIN TIMES UNAVAILABLE", m.trains.error);
+    const noteH = note ? NOTE_H : 0;
+    if (note) {
+      drawNote(p, note, ROWS_TOP);
+      p.c.hLine(L, R, ROWS_TOP + NOTE_H - 1, 2, BLACK);
+    }
+    p.unavailable(ROWS_TOP + noteH + 14, ROWS_BOTTOM - 14, "TRAIN TIMES UNAVAILABLE", m.trains.error);
     return;
   }
-  drawDepartures(p, m.trains.data);
+  drawDepartures(p, m.trains.data, note);
 }
 
-function drawDepartures(p: Painter, data: TrainsData): void {
+/** A message, between two hearts, in a band NOTE_H tall starting at top. */
+function drawNote(p: Painter, text: string, top: number): void {
+  const cell = 4; // one block of the teletext-style heart
+  const heartW = 7 * cell;
+  const gap = 22;
+  const maxText = CW - 2 * (heartW + gap) - 2 * INSET;
+  const t = p.font.fit(p.font.clean(text), NOTE_SIZE, maxText);
+  const w = p.font.measure(t, NOTE_SIZE);
+  const cx = Math.round(L + CW / 2);
+  const base = top + Math.round(NOTE_H / 2 + p.cap(NOTE_SIZE) / 2);
+  p.plain(t, cx, base, NOTE_SIZE, BLACK, "center");
+  const heartTop = base - Math.round(p.cap(NOTE_SIZE) / 2) - 3 * cell;
+  drawHeart(p.c, Math.round(cx - w / 2 - gap - heartW), heartTop, cell);
+  drawHeart(p.c, Math.round(cx + w / 2 + gap), heartTop, cell);
+}
+
+const HEART = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+
+function drawHeart(c: Canvas, x: number, y: number, cell: number): void {
+  HEART.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) if (row[i] === "X") c.fillRect(x + i * cell, y + j * cell, cell, cell, BLACK);
+  });
+}
+
+function drawDepartures(p: Painter, data: TrainsData, note: string | null): void {
   // Service message (only when the feed has one) takes space from the rows.
   const msgSize = 30;
   let msgLines: string[] = [];
@@ -240,10 +301,19 @@ function drawDepartures(p: Painter, data: TrainsData): void {
   }
   const msgH = msgLines.length ? 12 + 34 + (msgLines.length - 1) * 28 + 12 : 0;
   const rowsBottom = ROWS_BOTTOM - msgH;
-  const rowH = (rowsBottom - ROWS_TOP) / 3;
+  // A message sits between the first and second trains, taking its space from the rows.
+  const noteH = note ? NOTE_H : 0;
+  const rowH = (rowsBottom - ROWS_TOP - noteH) / 3;
+  const rowTop = (i: number) => ROWS_TOP + i * rowH + (i > 0 ? noteH : 0);
+
+  if (note) {
+    const top = Math.round(rowTop(0) + rowH);
+    drawNote(p, note, top);
+    p.c.hLine(L, R, top + noteH - 1, 2, BLACK);
+  }
 
   for (let i = 0; i < 3; i++) {
-    const top = Math.round(ROWS_TOP + i * rowH);
+    const top = Math.round(rowTop(i));
     const dep = data.departures[i];
     if (dep) drawRow(p, dep, top, rowH, i === 0);
     else if (i === data.departures.length) {
@@ -251,7 +321,7 @@ function drawDepartures(p: Painter, data: TrainsData): void {
       const text = `NO ${i === 0 ? "" : "MORE "}TRAINS IN THE NEXT ${hours} HOURS`;
       p.text(text, L + INSET, top + Math.round(rowH * 0.58), 37.5);
     }
-    if (i < 2 || msgH) p.c.hLine(L, R, Math.round(ROWS_TOP + (i + 1) * rowH) - 1, 2, BLACK);
+    if (i < 2 || msgH) p.c.hLine(L, R, Math.round(rowTop(i) + rowH) - 1, 2, BLACK);
   }
 
   if (msgLines.length) {
@@ -262,12 +332,13 @@ function drawDepartures(p: Painter, data: TrainsData): void {
 }
 
 function drawRow(p: Painter, d: Departure, top: number, rowH: number, first: boolean): void {
-  // Rows squeezed by a service message get slightly smaller text.
-  const k = rowH < 110 ? 0.85 : 1;
+  // Rows squeezed by a service message or a note get smaller text, and
+  // smaller again when there are both.
+  const k = rowH < 85 ? 0.7 : rowH < 110 ? 0.85 : 1;
   const timeSize = snap((first ? 75 : 67.5) * k);
   const statusSize = snap((first ? 50 : 47.5) * k);
   const leaveSize = snap((first ? 55 : 50) * k);
-  const destSize = snap(37.5 * k);
+  const destSize = Math.max(30, snap(37.5 * k));
   const base = top + Math.round(rowH * 0.52);
   const destBase = top + Math.round(rowH * 0.85);
 
@@ -408,4 +479,36 @@ function drawFooter(p: Painter, m: DashboardModel, contentBottom: number): void 
   p.c.hLine(L, R, ruleFor(lines.length), 2, BLACK);
   p.badge("BBC", L, firstBase, badgeSize);
   lines.forEach((line, i) => p.text(line, textX, firstBase + i * lineH, size));
+}
+
+/**
+ * The birthday card: the date/time band, then the picture, the title in the
+ * space the picture leaves for it, and an optional line underneath.
+ */
+function drawBirthday(p: Painter, m: DashboardModel, title: string, line: string | null): void {
+  drawBand(p, m);
+  const pic = getBirthdayPicture();
+  if (pic) p.c.drawPicture(pic, Math.round((WIDTH - pic.width) / 2), CARD_TOP);
+
+  // The biggest size that fits the whole title on one or two lines.
+  const text = p.font.clean(title);
+  let size: number = CARD_TITLE_SIZES[CARD_TITLE_SIZES.length - 1];
+  let lines = p.font.wrap(text, size, CW, 2);
+  for (const s of CARD_TITLE_SIZES) {
+    const l = p.font.wrap(text, s, CW, 2);
+    if (l.join(" ") === text.trim().split(/\s+/).join(" ")) {
+      size = s;
+      lines = l;
+      break;
+    }
+  }
+  const cap = p.cap(size);
+  const gap = Math.round(size * 0.9);
+  const zoneTop = CARD_TOP + CARD_TITLE_TOP;
+  const zoneBottom = CARD_TOP + CARD_TITLE_BOTTOM;
+  const first =
+    lines.length > 1 ? zoneTop + cap : Math.round((zoneTop + zoneBottom) / 2 + cap / 2);
+  lines.forEach((l, i) => p.plain(l, L + CW / 2, first + i * gap, size, BLACK, "center"));
+
+  if (line) p.plain(line, L + CW / 2, CARD_LINE_BASE, CARD_LINE_SIZE, BLACK, "center", CW);
 }
