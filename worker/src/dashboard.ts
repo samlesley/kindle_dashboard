@@ -24,7 +24,7 @@ export type Section<T> = { ok: true; data: T; asOf?: string } | { ok: false; err
 export interface TrainsData {
   departures: Departure[];
   message: string | null;
-  /** Minutes ahead the boards covered, for "NO TRAINS IN THE NEXT 4 HOURS". */
+  /** Minutes ahead the boards covered, for "NAE TRAINS IN THE NEXT 4 HOURS". */
   horizon: number;
 }
 
@@ -222,12 +222,12 @@ export async function gatherDashboard(cfg: Config, deps: Deps, at: Date, params:
       ? null
       : headline.status === "fulfilled" && headline.value
         ? { ok: true, data: headline.value.value }
-        : { ok: false, error: headline.status === "rejected" ? errorText(headline.reason) : "NO HEADLINE" },
+        : { ok: false, error: headline.status === "rejected" ? errorText(headline.reason) : "NAE HEADLINE" },
     training: !trainingTask
       ? null
       : training.status === "fulfilled" && training.value
         ? { ok: true, data: training.value }
-        : { ok: false, error: training.status === "rejected" ? errorText(training.reason) : "NO PLAN" },
+        : { ok: false, error: training.status === "rejected" ? errorText(training.reason) : "NAE PLAN" },
     surprise: surprise.status === "fulfilled" ? surprise.value : null,
     battery: parseBattery(params.battery),
     nextRefresh: parseNext(params.next),

@@ -324,7 +324,7 @@ export async function fetchRepoFile(src: Omit<PlanSource, "dir">, file: string, 
 
 export function buildTraining(md: string | null, week: string, ymd: string, when: string): TrainingView {
   const weekNo = Number(week.slice(-2));
-  if (md === null) return { when, date: ymd, week, weekKm: null, found: false, sessions: [], line: `NO PLAN FOR WEEK ${weekNo} YET` };
+  if (md === null) return { when, date: ymd, week, weekKm: null, found: false, sessions: [], line: `NAE PLAN FOR WEEK ${weekNo} YET` };
   const fm = parseFrontMatter(md);
   const sessions = sessionsOn(fm, ymd);
   // Two gym slots, or a rest entry beside a run, would only repeat or contradict.
