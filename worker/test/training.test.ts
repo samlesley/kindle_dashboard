@@ -63,7 +63,7 @@ describe("plan file", () => {
     expect(buildTraining(null, "2026-W42", "2026-10-12", "TODAY")).toMatchObject({
       found: false,
       sessions: [],
-      line: "NO PLAN FOR WEEK 42 YET",
+      line: "NAE PLAN FOR WEEK 42 YET",
     });
   });
 });

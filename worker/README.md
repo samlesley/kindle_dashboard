@@ -215,7 +215,8 @@ the mock relies on that check. It shows the first three trains that haven't
 left yet. One request only reaches two hours ahead, so when that gives fewer
 than three trains the Worker asks again for the two hours after that
 (`timeOffset=119`), and shows the next train even when it's up to 4 hours away.
-Beyond that the rows say `NAE TRAINS IN THE NEXT 4 HOURS` (the API can't look
+Beyond that the rows say `NAE TRAINS IN THE NEXT 4 HOURS`, or `NAE MAIR TRAINS
+IN THE NEXT 4 HOURS` after the last one (the API can't look
 further), so late at night the first morning train appears from the 02:00 or
 04:00 refresh. A train stays until the minute after its scheduled time, or after its
 expected time if it's running late. Cancelled trains, and "Delayed" ones with
@@ -278,7 +279,7 @@ midnight. For example:
 The pace is the quickest one the prescription gives, ignoring the warm-up
 and jog home. Gym sessions are just `GYM`: the details are in the training
 app. A long line steps down a font size or two before it's cut short. A day
-with nothing planned says `REST DAY`, and a week with no file yet says `NO
+with nothing planned says `REST DAY`, and a week with no file yet says `NAE
 PLAN FOR WEEK 51 YET`. Only the YAML front matter's `sessions` list is read
 (`date`, `kind`, `title`, `target_km`, `prescription`).
 
