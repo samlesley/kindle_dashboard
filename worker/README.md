@@ -193,8 +193,8 @@ ignores). Neither is ever written to `wrangler.toml`.
 | `LDB_URL` | `https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard` | Live Departure Board endpoint, without `/{crs}`. |
 | `RAIN_CHANCE_PCT` | `50` | Rain warning threshold… |
 | `RAIN_FROM_HOUR`, `RAIN_TO_HOUR` | `7`, `22` | …within these hours (inclusive). |
-| `COLD_BELOW_C` | `3` | `WRAP UP WARM.` when the low is below this. |
-| `HOT_ABOVE_C` | `22` | `TAKE WATER.` when the high is above this. |
+| `COLD_BELOW_C` | `3` | `WRAP UP WARM.` when the low is below this (`BALTIC, WRAP UP.` below 0°). |
+| `HOT_ABOVE_C` | `22` | `TAKE WATER.` when the high is above this (`TAPS AFF. TAKE WATER.` with no rain warning). |
 | `EVENING_FROM` | `15:00` | The box under the strip switches to this evening… |
 | `TOMORROW_FROM` | `18:30` | …and then to tomorrow. |
 | `SHOW_HEADLINE` | `true` | `false` hides the BBC line. |
@@ -215,7 +215,7 @@ the mock relies on that check. It shows the first three trains that haven't
 left yet. One request only reaches two hours ahead, so when that gives fewer
 than three trains the Worker asks again for the two hours after that
 (`timeOffset=119`), and shows the next train even when it's up to 4 hours away.
-Beyond that the rows say `NO TRAINS IN THE NEXT 4 HOURS` (the API can't look
+Beyond that the rows say `NAE TRAINS IN THE NEXT 4 HOURS` (the API can't look
 further), so late at night the first morning train appears from the 02:00 or
 04:00 refresh. A train stays until the minute after its scheduled time, or after its
 expected time if it's running late. Cancelled trains, and "Delayed" ones with
@@ -251,12 +251,13 @@ forecast is kept for up to 24 h and the heading says `AS OF hh:mm`):
   | 18:30 | `TOMORROW: …` | the whole of tomorrow |
 
   Each line gives the usual weather between 07:00 and 22:00, the low and high,
-  then rain (or `DRY.`), then `WRAP UP WARM.` if the low is below 3° or
-  `TAKE WATER.` if the high is above 22°. Rain counts when its chance is ≥ 50%
+  then rain (or `DRY.`), then `WRAP UP WARM.` if the low is below 3°
+  (`BALTIC, WRAP UP.` below 0°) or `TAKE WATER.` if the high is above 22°
+  (`TAPS AFF. TAKE WATER.` with no rain warning). Rain counts when its chance is ≥ 50%
   between 07:00 and 22:00. When most hours are wet, the rain warning leads
   instead of the usual weather. For example:
-  - `TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA.`
-  - `THIS EVENING: 8° TO 13°. RAIN NOW, PEAK 18:00. TAKE AN UMBRELLA.`
+  - `TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY.`
+  - `THIS EVENING: 8° TO 13°. RAIN NOW, PEAK 18:00. TAKE A BROLLY.`
   - `TOMORROW: PARTLY CLOUDY, 1° TO 9°. DRY. WRAP UP WARM.`
 
 **Training** (GitHub, cached 30 min; if a refresh fails, the last copy is

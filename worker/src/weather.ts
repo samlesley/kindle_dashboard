@@ -190,7 +190,7 @@ export function buildWeather(data: ForecastData, now: LondonTime, cfg: Config): 
     const what = snow ? "SNOW" : "RAIN";
     const when = first === i0 ? `${what} NOW` : `${what} FROM ${clockOf(h.time[first])}`;
     const peakText = peak === first ? "" : `, PEAK ${clockOf(h.time[peak])}`;
-    return `${when}${peakText}. ${snow ? "TAKE CARE ON PAVEMENTS." : "TAKE AN UMBRELLA."}`;
+    return `${when}${peakText}. ${snow ? "TAKE CARE ON PAVEMENTS." : "TAKE A BROLLY."}`;
   };
 
   /** The usual weather over the rain hours of [from, to]: wet or dry, whichever covers more hours, then the commonest code. */
@@ -223,8 +223,8 @@ export function buildWeather(data: ForecastData, now: LondonTime, cfg: Config): 
     const parts = [`${label}: ${sky}${lo === hi ? `${lo}°` : `${lo}° TO ${hi}°`}.`];
     if (rain) parts.push(rain);
     else if (!isPrecipCode(code)) parts.push("DRY.");
-    if (lo < cfg.coldBelowC) parts.push("WRAP UP WARM.");
-    if (hi > cfg.hotAboveC) parts.push("TAKE WATER.");
+    if (lo < cfg.coldBelowC) parts.push(lo < 0 ? "BALTIC, WRAP UP." : "WRAP UP WARM.");
+    if (hi > cfg.hotAboveC) parts.push(rain ? "TAKE WATER." : "TAPS AFF. TAKE WATER.");
     return parts.join(" ");
   };
 

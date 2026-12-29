@@ -24,7 +24,7 @@ export type Section<T> = { ok: true; data: T; asOf?: string } | { ok: false; err
 export interface TrainsData {
   departures: Departure[];
   message: string | null;
-  /** Minutes ahead the boards covered, for "NO TRAINS IN THE NEXT 4 HOURS". */
+  /** Minutes ahead the boards covered, for "NAE TRAINS IN THE NEXT 4 HOURS". */
   horizon: number;
 }
 

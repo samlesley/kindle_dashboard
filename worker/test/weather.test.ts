@@ -24,15 +24,27 @@ describe("weather", () => {
       { label: "18:00", temp: 11, chance: 85 },
       { label: "21:00", temp: 9, chance: 60 },
     ]);
-    expect(w.outlook).toBe("TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA.");
+    expect(w.outlook).toBe("TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY.");
     expect([w.sunrise, w.sunset]).toEqual(["07:31", "18:28"]);
   });
 
   it("adds cold and hot warnings", () => {
     const cold = buildWeather(sampleForecast({ tempOffset: -6 }), londonTime(SAMPLE_TIME), cfg);
-    expect(cold.outlook).toBe("TODAY: CLOUDY, 1° TO 7°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA. WRAP UP WARM.");
+    expect(cold.outlook).toBe("TODAY: CLOUDY, 1° TO 7°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY. WRAP UP WARM.");
     const hot = buildWeather(sampleForecast({ tempOffset: 11 }), londonTime(SAMPLE_TIME), cfg);
     expect(hot.outlook).toMatch(/^TODAY: CLOUDY, 18° TO 24°\. .* TAKE WATER\.$/);
+  });
+
+  it("saves baltic for below freezing, and taps aff for hot days without rain", () => {
+    const outlook = (tempOffset: number, chance?: number) => {
+      const f = sampleForecast({ tempOffset });
+      if (chance !== undefined) f.hourly.precipitation_probability = f.hourly.precipitation_probability.map(() => chance);
+      return buildWeather(f, londonTime(SAMPLE_TIME), cfg).outlook;
+    };
+    expect(outlook(-7)).toMatch(/ WRAP UP WARM\.$/); // low of 0°
+    expect(outlook(-8)).toMatch(/ BALTIC, WRAP UP\.$/); // low of -1°
+    expect(outlook(11, 10)).toMatch(/ TAPS AFF\. TAKE WATER\.$/);
+    expect(outlook(11)).not.toContain("TAPS AFF"); // rain in the afternoon
   });
 
   it("still fills the box on a dry, mild day", () => {
@@ -51,34 +63,34 @@ describe("weather", () => {
   it("covers what is left of today until 15:00", () => {
     // 14:59 BST: mostly wet from here, so the rain warning leads.
     const w = buildWeather(sampleForecast(), at("2026-10-09T13:59:00Z"), cfg);
-    expect(w.outlook).toBe("TODAY: 8° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA.");
+    expect(w.outlook).toBe("TODAY: 8° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY.");
   });
 
   it("covers this evening from 15:00", () => {
     expect(buildWeather(sampleForecast(), at("2026-10-09T14:00:00Z"), cfg).outlook).toBe(
-      "THIS EVENING: 8° TO 13°. RAIN NOW, PEAK 18:00. TAKE AN UMBRELLA.", // 15:00 BST
+      "THIS EVENING: 8° TO 13°. RAIN NOW, PEAK 18:00. TAKE A BROLLY.", // 15:00 BST
     );
     const w = buildWeather(sampleForecast(), at("2026-10-09T16:10:00Z"), cfg); // 17:10 BST
     expect(w.summary).toBe("RAIN UNTIL 00:00.");
-    expect(w.outlook).toBe("THIS EVENING: 8° TO 12°. RAIN NOW, PEAK 18:00. TAKE AN UMBRELLA.");
+    expect(w.outlook).toBe("THIS EVENING: 8° TO 12°. RAIN NOW, PEAK 18:00. TAKE A BROLLY.");
     expect(buildWeather(sampleForecast(), at("2026-10-09T17:29:00Z"), cfg).outlook).toBe(
-      "THIS EVENING: 8° TO 11°. RAIN NOW. TAKE AN UMBRELLA.", // 18:29 BST
+      "THIS EVENING: 8° TO 11°. RAIN NOW. TAKE A BROLLY.", // 18:29 BST
     );
   });
 
   it("covers tomorrow from 18:30, then the new day after midnight", () => {
     const evening = buildWeather(sampleForecast(), at("2026-10-09T17:30:00Z"), cfg); // 18:30 BST
-    expect(evening.outlook).toBe("TOMORROW: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA.");
+    expect(evening.outlook).toBe("TOMORROW: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY.");
     const late = buildWeather(sampleForecast(), at("2026-10-09T21:30:00Z"), cfg); // 22:30 BST
     expect(late.outlook).toBe(evening.outlook);
     expect(late.sunrise).toBe("07:31"); // tomorrow's, as today's sunset has passed
     const night = buildWeather(sampleForecast(), at("2026-10-10T01:00:00Z"), cfg); // 02:00 BST
-    expect(night.outlook).toBe("TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA.");
+    expect(night.outlook).toBe("TODAY: CLOUDY, 7° TO 13°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY.");
   });
 
   it("adds cold and hot warnings to tomorrow's line", () => {
     const cold = buildWeather(sampleForecast({ tempOffset: -6 }), at("2026-10-09T19:00:00Z"), cfg); // 20:00 BST
-    expect(cold.outlook).toBe("TOMORROW: CLOUDY, 1° TO 7°. RAIN FROM 15:00, PEAK 18:00. TAKE AN UMBRELLA. WRAP UP WARM.");
+    expect(cold.outlook).toBe("TOMORROW: CLOUDY, 1° TO 7°. RAIN FROM 15:00, PEAK 18:00. TAKE A BROLLY. WRAP UP WARM.");
     const hot = buildWeather(sampleForecast({ tempOffset: 11 }), at("2026-10-09T19:00:00Z"), cfg);
     expect(hot.outlook).toMatch(/^TOMORROW: CLOUDY, 18° TO 24°\. .* TAKE WATER\.$/);
   });

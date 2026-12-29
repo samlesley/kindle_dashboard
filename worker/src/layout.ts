@@ -290,6 +290,11 @@ function drawHeart(c: Canvas, x: number, y: number, cell: number): void {
   });
 }
 
+/** What the first empty row says, after `shown` trains. */
+export function noTrainsText(shown: number, horizonMinutes: number): string {
+  return `NAE ${shown === 0 ? "" : "MAIR "}TRAINS IN THE NEXT ${Math.round(horizonMinutes / 60)} HOURS`;
+}
+
 function drawDepartures(p: Painter, data: TrainsData, note: string | null): void {
   // Service message (only when the feed has one) takes space from the rows.
   const msgSize = 30;
@@ -317,9 +322,7 @@ function drawDepartures(p: Painter, data: TrainsData, note: string | null): void
     const dep = data.departures[i];
     if (dep) drawRow(p, dep, top, rowH, i === 0);
     else if (i === data.departures.length) {
-      const hours = Math.round(data.horizon / 60);
-      const text = `NO ${i === 0 ? "" : "MORE "}TRAINS IN THE NEXT ${hours} HOURS`;
-      p.text(text, L + INSET, top + Math.round(rowH * 0.58), 37.5);
+      p.text(noTrainsText(i, data.horizon), L + INSET, top + Math.round(rowH * 0.58), 37.5);
     }
     if (i < 2 || msgH) p.c.hLine(L, R, Math.round(rowTop(i) + rowH) - 1, 2, BLACK);
   }

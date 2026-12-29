@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noTrainsText } from "../src/layout";
 import { buildDepartures, mergeBoards, serviceMessage, type LdbBoard, type LdbService } from "../src/trains/ldb";
 import { mockBoard } from "../src/trains/mock";
 
@@ -128,5 +129,13 @@ describe("mock boards", () => {
   it("cancelled: first train cancelled with a message", () => {
     expect(rows("cancelled")[0]).toMatchObject({ status: "cancelled", leaveBy: null });
     expect(serviceMessage(mockBoard("cancelled", now))).toMatch(/cancelled/);
+  });
+});
+
+describe("the row after the last train", () => {
+  it("says how far ahead there are nae trains", () => {
+    expect(noTrainsText(0, 239)).toBe("NAE TRAINS IN THE NEXT 4 HOURS");
+    expect(noTrainsText(2, 239)).toBe("NAE MAIR TRAINS IN THE NEXT 4 HOURS");
+    expect(noTrainsText(1, 120)).toBe("NAE MAIR TRAINS IN THE NEXT 2 HOURS");
   });
 });
