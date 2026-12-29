@@ -32,6 +32,10 @@ DRAW_DELAY=2
 # The home screen shows for up to a minute while it does, at most once an hour.
 WAKE_TO_RECONNECT=1
 
+# Hours when it must never do that, so the screen doesn't light up at night.
+# Stuck Wi-Fi then waits until they end. "" allows it at any time.
+WAKE_QUIET="22:00-07:00"
+
 # Give up on Wi-Fi or the download after this many seconds (keeps wakes short).
 WIFI_TIMEOUT=60
 FETCH_TIMEOUT=20

@@ -85,7 +85,12 @@ up to about a minute meanwhile, and the front light comes on if you have it
 set above zero. It does this at most once an hour, so a real outage (the
 router off, say) doesn't keep waking it; in between it only restarts Wi-Fi.
 A failure counts as Wi-Fi's if it didn't connect, or connected but couldn't
-reach the Worker at all. Set `WAKE_TO_RECONNECT=0` to turn it off.
+reach the Worker at all.
+
+It never does this from 22:00 to 07:00 (`WAKE_QUIET`), so the screen doesn't
+light up at night. Updates in those hours still restart Wi-Fi quietly. If it
+stays stuck, `OFFLINE SINCE` shows until the 07:00 update wakes the Kindle to
+fix it. Set `WAKE_TO_RECONNECT=0` to turn it off.
 
 The front light is never touched; it is already off while the Kindle sleeps.
 
@@ -137,6 +142,7 @@ automatically, so the system partition is never modified.
 | `CLOCK_OFF` | `23:00-06:00` | Hours to take the clock off the screen, to save battery. `""` keeps it on all night. |
 | `DRAW_DELAY` | `2` | Seconds to wait after the Kindle goes to sleep before drawing. |
 | `WAKE_TO_RECONNECT` | `1` | `1` wakes the Kindle briefly to reconnect when Wi-Fi is stuck while asleep (at most once an hour). `0` turns that off. |
+| `WAKE_QUIET` | `22:00-07:00` | Hours when it never wakes the Kindle to reconnect. `""` allows it at any time. |
 | `WIFI_TIMEOUT` | `60` | Give up on Wi-Fi after this many seconds. Installs from before 13 Oct 2026 may still have `30` in `config.sh` (`install.sh` never overwrites it); use 60. |
 | `FETCH_TIMEOUT` | `20` | Give up on the download after this many seconds. |
 

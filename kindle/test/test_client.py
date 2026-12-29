@@ -374,6 +374,16 @@ class ClockFunctions(unittest.TestCase):
                     self.assertEqual((self.run_dir / "next_epoch").read_text().strip(), str(epoch(2026, 10, 9, 6, 50)))
                 (self.run_dir / "config.sh").write_text("")
 
+    def test_quiet_hours_default(self):
+        script = 'in_hours "$WAKE_QUIET" "$NOW" && echo "$HOURS_LEFT" > "$DASH_RUN/out" || echo no > "$DASH_RUN/out"'
+        for name, shell in SHELLS:
+            with self.subTest(shell=name):
+                # Winter and summer: 22:00 to 07:00, UK time.
+                for mo in (1, 7):
+                    for h, mi, expected in ((21, 59, "no"), (22, 0, "540"), (0, 0, "420"), (6, 59, "1"), (7, 0, "no"), (12, 0, "no")):
+                        self.run_at(epoch(2027, mo, 5, h, mi), script, shell)
+                        self.assertEqual((self.run_dir / "out").read_text().strip(), expected, (mo, h, mi))
+
     def test_offline_note(self):
         for name, shell in SHELLS:
             with self.subTest(shell=name):
@@ -766,6 +776,11 @@ class Simulation(unittest.TestCase):
         self.mark = len(self.log_text())
         return self.calls()
 
+    def wake_quiet(self, hours):
+        # The working copy of the settings, which every update reads afresh.
+        with open(self.run_dir / "config.sh", "a") as f:
+            f.write(f'WAKE_QUIET="{hours}"\n')
+
     def wake_scenario(self):
         self.props({"com.lab126.wifid.currentEssid": "HomeNet"})
         self.ctl("start")
@@ -774,6 +789,7 @@ class Simulation(unittest.TestCase):
         self.event("goingToScreenSaver 1")
         self.wait_for(lambda: any(c.startswith("draw") for c in self.calls()), what="draw on sleep")
         self.mark = len(self.log_text())
+        self.wake_quiet("")  # so the test passes whatever the time is now
 
         # Wi-Fi stuck in a way only a restart while awake clears: the first
         # update fails.
@@ -838,6 +854,30 @@ class Simulation(unittest.TestCase):
             calls = self.timer_update(f"after {flag}")
             self.assertEqual("set com.lab126.powerd wakeUp 1" in calls, wakes, flag)
             self.assertIn("curl", calls)
+
+        # In the quiet hours: Wi-Fi is restarted, but the Kindle isn't woken
+        # until they end.
+        (self.run_dir / "last_wake").write_text("0")
+        for name in ("wifi_stuck", "wifi_stuck_asleep"):
+            (self.fake / name).write_text("")
+        now = datetime.now(LONDON)
+        start, end = ((now + timedelta(hours=h)).strftime("%H:%M") for h in (-1, 2))
+        self.wake_quiet(f"{start}-{end}")
+        for _ in range(3):
+            calls = self.timer_update("quiet hours")
+            self.assertNotIn("set com.lab126.powerd wakeUp 1", calls)
+        self.assertIn("set com.lab126.wifid enable 0", calls)
+        self.assertIn(f"not waking the Kindle to reconnect until {end}", self.log_text())
+        # The update due as they end can start a little early, and still wakes it.
+        now = datetime.now(LONDON)
+        if now.second > 50:
+            time.sleep(61 - now.second)
+            now = datetime.now(LONDON)
+        start, end = (now + timedelta(hours=-3)).strftime("%H:%M"), (now + timedelta(minutes=1)).strftime("%H:%M")
+        self.wake_quiet(f"{start}-{end}")
+        calls = self.timer_update("as the quiet hours end")
+        self.assertIn("set com.lab126.powerd wakeUp 1", calls)
+        self.assertIn("curl", calls)
 
     def test_falls_back_to_kindle_curl(self):
         # A bundled binary that can't run (e.g. wrong CPU) means using the Kindle's curl.

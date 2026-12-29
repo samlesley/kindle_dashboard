@@ -104,7 +104,8 @@ fi
 # Wi-Fi failures in a row. In the log of 26-29 Dec 2026, restarting Wi-Fi
 # while asleep cleared 1 failure in 17, and waking the Kindle as well cleared
 # 9 out of 9. So the update after a failure wakes it straight away, at most
-# once an hour (the home screen shows meanwhile).
+# once an hour, and never during WAKE_QUIET (the home screen shows meanwhile,
+# and the front light can come on).
 FAILS=$(cat "$DASH_RUN/wifi_failures" 2>/dev/null)
 case "$FAILS" in '' | *[!0-9]*) FAILS=0 ;; esac
 should_wake() {
@@ -113,6 +114,12 @@ should_wake() {
     last=$(cat "$DASH_RUN/last_wake" 2>/dev/null)
     case "$last" in '' | *[!0-9]*) last=0 ;; esac
     now=$(date +%s)
+    # A minute ahead, as the timer can start the update that's due when the
+    # quiet hours end a little early.
+    if in_hours "$WAKE_QUIET" $((now + 60)); then
+        log "not waking the Kindle to reconnect until ${WAKE_QUIET#*-}"
+        return 1
+    fi
     if [ $((now - last)) -lt 3600 ]; then
         hhmm $((last + 3600))
         log "not waking the Kindle to reconnect again until $HHMM"

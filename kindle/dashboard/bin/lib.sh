@@ -19,6 +19,7 @@ load_config() {
     CLOCK=1
     CLOCK_OFF="23:00-06:00"
     WAKE_TO_RECONNECT=1
+    WAKE_QUIET="22:00-07:00"
     TICK=30 # seconds between checks while on the sleep screen without deep sleep
     # The working copy is used once running, so the USB storage can be
     # unavailable (e.g. plugged into a computer) without breaking anything.
@@ -132,6 +133,23 @@ clock_minutes() { # HH:MM -> R, minutes since midnight
     local h=${1%:*} m=${1#*:}
     case "$h" in ?) h="0$h" ;; esac
     R=$(((1$h - 100) * 60 + (1$m - 100)))
+}
+
+in_hours() { # HH:MM-HH:MM epoch -> success if it's within those hours; then HOURS_LEFT, minutes until they end
+    local start end
+    case "$1" in
+        [0-9]:[0-9][0-9]-* | [0-9][0-9]:[0-9][0-9]-*) ;;
+        *) return 1 ;;
+    esac
+    case "${1#*-}" in
+        [0-9]:[0-9][0-9] | [0-9][0-9]:[0-9][0-9]) ;;
+        *) return 1 ;;
+    esac
+    clock_minutes "${1%-*}"; start=$R
+    clock_minutes "${1#*-}"; end=$R
+    london "$2"
+    [ $(((L_MOD - start + 1440) % 1440)) -lt $(((end - start + 1440) % 1440)) ] || return 1
+    HOURS_LEFT=$(((end - L_MOD + 1440) % 1440))
 }
 
 is_slot() { # minute-of-day -> success if a refresh is due then
@@ -375,21 +393,8 @@ clock_on() {
 }
 
 clock_hidden() { # epoch -> success if that's within CLOCK_OFF; then HIDDEN_MINS, minutes until it ends
-    local start end
-    [ -n "$NOCLOCK_Y" ] && [ -s "$DASH_RUN/clock/noclock.png" ] || return 1
-    case "$CLOCK_OFF" in
-        [0-9]:[0-9][0-9]-* | [0-9][0-9]:[0-9][0-9]-*) ;;
-        *) return 1 ;;
-    esac
-    case "${CLOCK_OFF#*-}" in
-        [0-9]:[0-9][0-9] | [0-9][0-9]:[0-9][0-9]) ;;
-        *) return 1 ;;
-    esac
-    clock_minutes "${CLOCK_OFF%-*}"; start=$R
-    clock_minutes "${CLOCK_OFF#*-}"; end=$R
-    london "$1"
-    [ $(((L_MOD - start + 1440) % 1440)) -lt $(((end - start + 1440) % 1440)) ] || return 1
-    HIDDEN_MINS=$(((end - L_MOD + 1440) % 1440))
+    [ -n "$NOCLOCK_Y" ] && [ -s "$DASH_RUN/clock/noclock.png" ] && in_hours "$CLOCK_OFF" "$1" || return 1
+    HIDDEN_MINS=$HOURS_LEFT
 }
 
 clock_is_off() { # the clock has been painted over
