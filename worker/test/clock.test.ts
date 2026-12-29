@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { clockFiles } from "../src/clock";
 import { loadConfig } from "../src/config";
 import { gatherDashboard, type DashboardModel } from "../src/dashboard";
-import { clockCells, drawClockDigit, drawDashboard, drawOfflineDigit, drawOfflineNote, offlineNote, WIDTH } from "../src/layout";
+import { clockBlanks, clockCells, drawClockDigit, drawDashboard, drawOfflineDigit, drawOfflineNote, offlineNote, WIDTH } from "../src/layout";
 import { loadFont } from "../src/render";
 import { londonTime } from "../src/time";
 import { fixtureFetch, SAMPLE_TIME } from "../scripts/fixtures";
@@ -62,6 +62,31 @@ describe("clock digits for the Kindle", () => {
       since.replace(":", "").split("").forEach((ch, i) => paste(pasted, drawOfflineDigit(font, Number(ch)), note.xs[i], note.top));
       expect(Buffer.from(pasted).equals(Buffer.from(render(m, "06:44", since))), since).toBe(true);
     }
+  });
+
+  it("the night-time boxes leave nothing of the clock or its label", async () => {
+    const m = await model();
+    const { time, label } = clockBlanks(font);
+    const box = (b: typeof time) => ({ width: b.width, height: b.height, data: new Uint8Array(b.width * b.height) });
+    const blanked = (hhmm: string) => {
+      const px = render(m, hhmm);
+      paste(px, box(time), time.left, time.top);
+      paste(px, box(label), label.left, label.top);
+      return px;
+    };
+    const px = blanked("20:58");
+    // The right half of the black band, away from its edges, is all black...
+    for (let y = 66; y < 188; y++) {
+      expect(px.subarray(y * WIDTH + 600, y * WIDTH + 1026).every((v) => v === 0), `row ${y}`).toBe(true);
+    }
+    // ...and nothing outside the boxes changed.
+    const before = render(m, "20:58");
+    const inside = (b: typeof time, x: number, y: number) => x >= b.left && x < b.left + b.width && y >= b.top && y < b.top + b.height;
+    let changed = 0;
+    px.forEach((v, i) => {
+      if (v !== before[i] && !inside(time, i % WIDTH, Math.floor(i / WIDTH)) && !inside(label, i % WIDTH, Math.floor(i / WIDTH))) changed++;
+    });
+    expect(changed).toBe(0);
   });
 
   it("the offline note stays clear of the clock digits", () => {

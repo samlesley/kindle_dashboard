@@ -1,10 +1,11 @@
 // Files the Kindle uses to keep the clock current without fetching: one PNG
 // per digit, cut from the dashboard exactly as the Worker draws it, and a
 // shell file saying where each digit goes. Also the "OFFLINE SINCE HH:MM"
-// note it shows while updates fail, with its own smaller digits. Written to
+// note it shows while updates fail, with its own smaller digits, and two black
+// boxes that take the clock away at night. Written to
 // kindle/dashboard/clock/ by `npm run clock`; not used by the Worker itself.
 
-import { clockCells, drawClockDigit, drawOfflineDigit, drawOfflineNote, offlineNote } from "./layout";
+import { clockBlanks, clockCells, drawClockDigit, drawOfflineDigit, drawOfflineNote, offlineNote } from "./layout";
 import { encodeGreyscalePng } from "./render/png";
 import type { Font } from "./render/text";
 
@@ -19,6 +20,10 @@ export function clockFiles(font: Font): Map<string, Uint8Array | string> {
   for (let d = 0; d <= 9; d++) {
     const c = drawOfflineDigit(font, d);
     files.set(`offline${d}.png`, encodeGreyscalePng(c.width, c.height, c.data));
+  }
+  const blanks = clockBlanks(font);
+  for (const [name, b] of [["noclock", blanks.time], ["notime", blanks.label]] as const) {
+    files.set(`${name}.png`, encodeGreyscalePng(b.width, b.height, new Uint8Array(b.width * b.height)));
   }
   const cells = clockCells(font);
   const xs = cells.xs.map((x, i) => `CLOCK_X${i + 1}=${x}`).join(" ");
@@ -37,6 +42,10 @@ export function clockFiles(font: Font): Map<string, Uint8Array | string> {
       "# then offline0.png-offline9.png at the same top edge, one per digit of HH:MM.",
       `OFFLINE_X=${off.left} OFFLINE_Y=${off.top}`,
       offXs,
+      "# The black boxes pasted while the clock is off at night: noclock.png over",
+      "# the time, and notime.png over the TIME label.",
+      `NOCLOCK_X=${blanks.time.left} NOCLOCK_Y=${blanks.time.top}`,
+      `NOTIME_X=${blanks.label.left} NOTIME_Y=${blanks.label.top}`,
       "",
     ].join("\n"),
   );

@@ -43,10 +43,17 @@ soon. There is always a refresh at midnight, so the date changes with the
 clock. The footer's `UPDATED` time shows when the rest of the screen was
 fetched.
 
-Waking every minute uses more battery than waking only to refresh, though
-much less than Wi-Fi does. How much more hasn't been measured on a real Kindle
-yet. Set `CLOCK=0` to turn it off. The top right then shows the time of the
-last update.
+From 23:00 to 06:00 the clock is taken off the screen: the Kindle paints over
+the time and its `TIME` label in black, so no old time is left showing, and
+then wakes only for refreshes. The clock comes back at 06:00. The date and
+the footer's `UPDATED` time stay. Change the hours with `CLOCK_OFF`.
+
+Waking every minute uses battery. In a log from 26 to 29 Dec 2026 the battery
+fell about 1% an hour (84% to 3% in 76 hours), and as fast overnight, with a
+refresh every two hours, as in the day, with one every 30 minutes. So the
+refreshes aren't the main cost, and the clock probably is, though that hasn't
+been tested on its own. Set `CLOCK=0` to turn it off altogether. The top
+right then shows the time of the last update.
 
 Refreshes run every 10 minutes from 06:00 to 10:00, every 30 minutes from 10:00
 to 22:00, and every 2 hours from 22:00 to 06:00. Times are UK time; the script
@@ -67,21 +74,18 @@ the clock digits, the note's images are made by the Worker.
 
 After a failed update, the next one restarts Wi-Fi from scratch before
 connecting: it switches off the Kindle's Wi-Fi service as well as the setting,
-then asks for the network it last connected to. That clears a brief hiccup,
-but not the stuck state seen on 13 and 14 Oct, when Wi-Fi stayed down for
-ten hours or more while the Kindle slept (`cmState NA` in the log), restart
-after restart. Waking the Kindle by hand cleared it every time, within
-seconds.
+then asks for the network it last connected to. That's rarely enough while the
+Kindle is asleep: in the log of 26 to 29 Dec 2026 it worked 1 time in 17.
+Waking the Kindle first worked 9 times out of 9.
 
-So if Wi-Fi has failed twice in a row while asleep (the second time despite
-the restart), the next update wakes the Kindle itself, as if the power button
+So the update after a Wi-Fi failure wakes the Kindle, as if the power button
 had been pressed. It restarts Wi-Fi and fetches while awake, then puts the
 Kindle back to sleep and draws the new dashboard. The home screen shows for
 up to about a minute meanwhile, and the front light comes on if you have it
 set above zero. It does this at most once an hour, so a real outage (the
-router off, say) doesn't keep waking it. Set `WAKE_TO_RECONNECT=0` to turn it
-off. This hasn't yet been seen working on a real Kindle; the log will show
-it (see Checking it works).
+router off, say) doesn't keep waking it; in between it only restarts Wi-Fi.
+A failure counts as Wi-Fi's if it didn't connect, or connected but couldn't
+reach the Worker at all. Set `WAKE_TO_RECONNECT=0` to turn it off.
 
 The front light is never touched; it is already off while the Kindle sleeps.
 
@@ -130,6 +134,7 @@ automatically, so the system partition is never modified.
 | `DASHBOARD_TOKEN` | | Your `ACCESS_TOKEN`. |
 | `SCHEDULE` | `06:00-10:00=10 10:00-22:00=30 22:00-06:00=120` | Refresh bands, `START-END=MINUTES`, in UK time. |
 | `CLOCK` | `1` | `1` keeps the time in the top right current (a short wake each minute, no Wi-Fi). `0` turns that off. |
+| `CLOCK_OFF` | `23:00-06:00` | Hours to take the clock off the screen, to save battery. `""` keeps it on all night. |
 | `DRAW_DELAY` | `2` | Seconds to wait after the Kindle goes to sleep before drawing. |
 | `WAKE_TO_RECONNECT` | `1` | `1` wakes the Kindle briefly to reconnect when Wi-Fi is stuck while asleep (at most once an hour). `0` turns that off. |
 | `WIFI_TIMEOUT` | `60` | Give up on Wi-Fi after this many seconds. Installs from before 13 Oct 2026 may still have `30` in `config.sh` (`install.sh` never overwrites it); use 60. |
@@ -157,23 +162,16 @@ the previous update. With `CLOCK=0` the log also shows each
 `readyToSuspend` and `wakeupFromSuspend` event, and a `wake timer set` line
 after every update.
 
-When Wi-Fi fails, the log says what state it was in, and the next update
-restarts it. If the restart works, the `fetched` line follows it:
+At 23:00, and after each refresh until 06:00, there's a `clock: off until
+06:00` line, and `clock: redrawn` counts only the minutes the clock was on.
+
+When Wi-Fi fails, the log says what state it was in. The next update wakes
+the Kindle to reconnect. When that works, it looks like this:
 
 ```
-2026-10-13 07:40:44 Wi-Fi did not connect within 60s (cmState NA, wirelessEnable 1, wifid enable 1)
-2026-10-13 07:49:46 update (scheduled): starting (state screenSaver, wifi 0)
-2026-10-13 07:49:46 clock: redrawn 9 times since the last update
-2026-10-13 07:49:46 restarting Wi-Fi, as the last update failed
-2026-10-13 07:49:58 fetched new image (122344 bytes, next 08:00, battery 80%)
-```
-
-If the restart fails too, the next update wakes the Kindle to reconnect.
-When that works, it looks like this:
-
-```
+2026-10-15 09:31:05 Wi-Fi did not connect within 60s (cmState NA, wirelessEnable 1, wifid enable 1, wpa_state DISCONNECTED)
 2026-10-15 09:41:03 update (scheduled): starting (state screenSaver, wifi 0)
-2026-10-15 09:41:03 waking the Kindle to reconnect, as Wi-Fi has failed 2 times in a row
+2026-10-15 09:41:03 waking the Kindle to reconnect (Wi-Fi failures in a row: 1)
 2026-10-15 09:41:04 event outOfScreenSaver (state active)
 2026-10-15 09:41:04 restarting Wi-Fi, as the last update failed
 2026-10-15 09:41:19 fetched new image (123106 bytes, next 09:50, battery 60%)
@@ -206,7 +204,7 @@ send me the log; just check it first for anything you'd rather not share.
 | The home screen appears briefly while nobody is using the Kindle | That's the wake to reconnect stuck Wi-Fi. Set `WAKE_TO_RECONNECT=0` if you'd rather it didn't. |
 | Footer `NEXT` time is in the past | The last refresh failed; the log says why. |
 | The screen doesn't change overnight or between refreshes | Look for `wake timer set` before each refresh. If it's there but no `timer wake: refresh due` follows, the wake timer isn't working on this firmware. Tell me. |
-| The clock stops between refreshes | Check the `clock: redrawn` count in the log. If it stays at 0 or 1, the Kindle isn't waking each minute. Tell me, and set `CLOCK=0` meanwhile. |
+| The clock stops between refreshes (outside `CLOCK_OFF`) | Check the `clock: redrawn` count in the log. If it stays at 0 or 1, the Kindle isn't waking each minute. Tell me, and set `CLOCK=0` meanwhile. |
 | The clock is a few minutes out | The clock uses the Kindle's own time. Check the time on the Kindle's home screen. |
 | Smudges around the clock digits | Small screen updates leave faint traces on e-ink. They clear at the next refresh, which redraws the whole screen. |
 | Battery drains faster than expected | Look for many `holding off deep sleep` lines without a matching `fetched` line soon after, or Wi-Fi left on. Waking for the clock each minute also costs some battery: try `CLOCK=0` to compare. |
@@ -251,14 +249,15 @@ python3 kindle/test/test_client.py
   starting, sleeping, a timer wake with a slow fetch, a failed fetch, waking to
   read, Update Now and Stop. Also Wi-Fi that won't connect until restarted:
   the failed update shows `OFFLINE SINCE`, the next one restarts Wi-Fi and
-  fetches. And Wi-Fi that only reconnects while awake: after two failures the
-  update wakes the Kindle, fetches, puts it back to sleep and redraws, and
+  fetches. And Wi-Fi that only reconnects while awake: after a failure the
+  next update wakes the Kindle, fetches, puts it back to sleep and redraws, and
   doesn't wake it again within the hour.
 - **Clock:** which digits are redrawn and where, the wake-up each minute (and
   the early draw when under 20 seconds are left), a refresh that falls due as
   the Kindle goes to sleep (kept, not skipped), the midnight refresh, and a
   simulated sleep with clock wakes, with and without deep sleep, checking
-  that Wi-Fi stays off.
+  that Wi-Fi stays off. Also the clock going at 23:00 and coming back at
+  06:00, with no wakes in between except refreshes.
 - **Failure handling:** a bundled curl that hangs at startup, a download stuck
   past its time limit, and a leftover stuck copy from an earlier Start.
 - **Bundled curl:** if `qemu-arm-static` is installed, runs the real ARM

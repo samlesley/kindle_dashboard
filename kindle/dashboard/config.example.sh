@@ -18,13 +18,17 @@ SCHEDULE="06:00-10:00=10 10:00-22:00=30 22:00-06:00=120"
 # there is the time of the last update.
 CLOCK=1
 
+# Hours to take the clock off the screen, to save battery: no time shows, and
+# the Kindle wakes only for refreshes. "" keeps the clock on all night.
+CLOCK_OFF="23:00-06:00"
+
 # Seconds to wait after the Kindle goes to sleep before drawing the dashboard,
 # so the normal sleep screen has finished. Raise it if the normal sleep screen
 # ends up on top.
 DRAW_DELAY=2
 
-# If Wi-Fi gets stuck while the Kindle sleeps (two failed updates in a row),
-# wake the Kindle briefly to reconnect, then put it back to sleep: 1 on, 0 off.
+# If Wi-Fi gets stuck while the Kindle sleeps, the update after a failed one
+# wakes the Kindle briefly to reconnect, then puts it back to sleep: 1 on, 0 off.
 # The home screen shows for up to a minute while it does, at most once an hour.
 WAKE_TO_RECONNECT=1
 

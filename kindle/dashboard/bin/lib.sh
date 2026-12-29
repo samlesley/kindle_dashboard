@@ -17,6 +17,7 @@ load_config() {
     WIFI_TIMEOUT=60
     FETCH_TIMEOUT=20
     CLOCK=1
+    CLOCK_OFF="23:00-06:00"
     WAKE_TO_RECONNECT=1
     TICK=30 # seconds between checks while on the sleep screen without deep sleep
     # The working copy is used once running, so the USB storage can be
@@ -31,6 +32,7 @@ load_config() {
     # Worker's layout).
     CLOCK_Y=""
     OFFLINE_Y=""
+    NOCLOCK_Y=""
     [ -f "$DASH_RUN/clock/clock.sh" ] && . "$DASH_RUN/clock/clock.sh"
 }
 
@@ -321,6 +323,11 @@ set_wake_timer() { # arm the RTC wake for the next refresh, or the next clock mi
             draw_clock "$tick"
             tick=$((tick + 60))
         fi
+        # Once the clock is off for the night there's nothing to redraw until
+        # it comes back.
+        if clock_is_off && clock_hidden "$tick"; then
+            tick=$((tick + HIDDEN_MINS * 60))
+        fi
         if [ "$tick" -lt "$next" ]; then
             # Just the clock: that's every minute, so not logged.
             lipc-set-prop -i com.lab126.powerd rtcWakeup $((tick - now)) 2>/dev/null
@@ -344,12 +351,12 @@ draw_image() { # show the latest dashboard image full screen; fails if there is 
     eips -f -g "$img" >/dev/null 2>&1
 }
 
-show_dashboard() { # the latest image, with the clock brought up to now
+show_dashboard() { # [epoch] -> the latest image, with the clock brought up to that time (default now)
     draw_image || return 1
     draw_offline
     clock_on || return 0
     echo "- - - -" > "$DASH_RUN/clock_shown"
-    draw_clock
+    draw_clock "$1"
 }
 
 # ---------------------------------------------------------------- clock
@@ -358,9 +365,46 @@ show_dashboard() { # the latest image, with the clock brought up to now
 # changed. The digit images in clock/ are cut from the dashboard by the
 # Worker (`npm run clock`), so they match it exactly. "clock_shown" holds the
 # digits on screen, and exists only while our dashboard is showing.
+#
+# During CLOCK_OFF (overnight) the time and its TIME label are painted over in
+# black instead, so no old time is left showing, and the Kindle only wakes for
+# refreshes. "clock_shown" then holds "off".
 
 clock_on() {
     [ "$CLOCK" = 1 ] && [ -n "$CLOCK_Y" ] && [ -s "$DASH_RUN/clock/0.png" ]
+}
+
+clock_hidden() { # epoch -> success if that's within CLOCK_OFF; then HIDDEN_MINS, minutes until it ends
+    local start end
+    [ -n "$NOCLOCK_Y" ] && [ -s "$DASH_RUN/clock/noclock.png" ] || return 1
+    case "$CLOCK_OFF" in
+        [0-9]:[0-9][0-9]-* | [0-9][0-9]:[0-9][0-9]-*) ;;
+        *) return 1 ;;
+    esac
+    case "${CLOCK_OFF#*-}" in
+        [0-9]:[0-9][0-9] | [0-9][0-9]:[0-9][0-9]) ;;
+        *) return 1 ;;
+    esac
+    clock_minutes "${CLOCK_OFF%-*}"; start=$R
+    clock_minutes "${CLOCK_OFF#*-}"; end=$R
+    london "$1"
+    [ $(((L_MOD - start + 1440) % 1440)) -lt $(((end - start + 1440) % 1440)) ] || return 1
+    HIDDEN_MINS=$(((end - L_MOD + 1440) % 1440))
+}
+
+clock_is_off() { # the clock has been painted over
+    [ "$(cat "$DASH_RUN/clock_shown" 2>/dev/null)" = off ]
+}
+
+hide_clock() { # paint over the time, and the TIME label unless the offline note has replaced it
+    clock_is_off && return 0
+    # If it fails to draw, it's tried again next time.
+    draw_at "$DASH_RUN/clock/noclock.png" "$NOCLOCK_X" "$NOCLOCK_Y" || return 0
+    if [ ! -f "$DASH_RUN/offline_since" ]; then
+        draw_at "$DASH_RUN/clock/notime.png" "$NOTIME_X" "$NOTIME_Y" || return 0
+    fi
+    [ -f "$DASH_RUN/clock_shown" ] && echo off > "$DASH_RUN/clock_shown"
+    log "clock: off until ${CLOCK_OFF#*-}"
 }
 
 draw_at() { # image x y -> paste a small image at that position
@@ -377,7 +421,16 @@ draw_digit() { # digit x -> paste one clock digit at that position
 draw_clock() { # [epoch] -> show that time (default now) on the dashboard's clock
     local s1 s2 s3 s4 w1 w2 w3 w4
     clock_on && [ -f "$DASH_RUN/clock_shown" ] || return 0
-    london "${1:-$(date +%s)}"
+    set -- "${1:-$(date +%s)}"
+    if clock_hidden "$1"; then
+        hide_clock
+        return 0
+    elif clock_is_off; then
+        # Back on: the whole screen again, for the label and the colon.
+        show_dashboard "$1"
+        return 0
+    fi
+    london "$1"
     w1=$((L_H / 10)) w2=$((L_H % 10)) w3=$((L_MI / 10)) w4=$((L_MI % 10))
     read -r s1 s2 s3 s4 < "$DASH_RUN/clock_shown"
     [ "$w1$w2$w3$w4" = "$s1$s2$s3$s4" ] && return 0

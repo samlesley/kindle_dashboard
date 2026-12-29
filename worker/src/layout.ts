@@ -228,6 +228,17 @@ export function offlineNote(font: Font): OfflineNote {
   };
 }
 
+/** Black boxes the Kindle pastes to take the clock away at night: over the time, and over the TIME label. */
+export function clockBlanks(font: Font): Record<"time" | "label", { left: number; top: number; width: number; height: number }> {
+  const cells = clockCells(font);
+  const note = offlineNote(font);
+  const labelW = font.measure("TIME", LABEL_SIZE);
+  return {
+    time: { left: cells.xs[0], top: cells.top, width: cells.xs[3] + cells.width - cells.xs[0], height: cells.height },
+    label: { left: LABEL_RIGHT - labelW, top: note.top, width: labelW, height: note.height },
+  };
+}
+
 /** The note (black on a white box) as drawDashboard draws it, with the digits of its time left blank. */
 export function drawOfflineNote(font: Font): Canvas {
   const note = offlineNote(font);

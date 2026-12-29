@@ -12,6 +12,7 @@
 load_config
 MODE=${1:-scheduled}
 CURL_PID=""
+NO_NETWORK=0
 # The bundled curl (copied in by ctl.sh) if it runs here, else the Kindle's.
 if [ -x "$DASH_RUN/curl" ]; then CURL="$DASH_RUN/curl"; else CURL=curl; fi
 
@@ -72,6 +73,9 @@ fetch() {
     CURL_PID=""
     if [ "$rc" -ne 0 ]; then
         host=${DASHBOARD_URL#https://}
+        # No address, no connection or no answer in time: "connected" or not,
+        # Wi-Fi isn't working. Anything else means the Worker was reached.
+        case "$rc" in 6 | 7 | 28) NO_NETWORK=1 ;; esac
         log "fetch failed (curl exit $rc) from ${host%%[/?]*}: $(head -c 300 "$DASH_RUN/curl.err" | tr '\n' ' ' | redact)"
         return 1
     fi
@@ -97,15 +101,15 @@ if clock_on; then
     rm -f "$DASH_RUN/clock_count"
 fi
 
-# Wi-Fi failures in a row. The first is often just a moment's trouble, and
-# the next update restarts Wi-Fi. If that fails too while asleep, Wi-Fi is
-# probably stuck in a way only waking the Kindle clears, so the next update
-# does that, at most once an hour (the home screen shows meanwhile).
+# Wi-Fi failures in a row. In the log of 26-29 Dec 2026, restarting Wi-Fi
+# while asleep cleared 1 failure in 17, and waking the Kindle as well cleared
+# 9 out of 9. So the update after a failure wakes it straight away, at most
+# once an hour (the home screen shows meanwhile).
 FAILS=$(cat "$DASH_RUN/wifi_failures" 2>/dev/null)
 case "$FAILS" in '' | *[!0-9]*) FAILS=0 ;; esac
 should_wake() {
     local last now
-    [ "$MODE" = scheduled ] && [ "$WAKE_TO_RECONNECT" = 1 ] && [ "$FAILS" -ge 2 ] && asleep || return 1
+    [ "$MODE" = scheduled ] && [ "$WAKE_TO_RECONNECT" = 1 ] && [ "$FAILS" -ge 1 ] && asleep || return 1
     last=$(cat "$DASH_RUN/last_wake" 2>/dev/null)
     case "$last" in '' | *[!0-9]*) last=0 ;; esac
     now=$(date +%s)
@@ -122,7 +126,7 @@ if [ -z "$DASHBOARD_URL" ] || [ -z "$DASHBOARD_TOKEN" ]; then
     log "update ($MODE): DASHBOARD_URL or DASHBOARD_TOKEN missing from config.sh"
 else
     if should_wake; then
-        log "waking the Kindle to reconnect, as Wi-Fi has failed $FAILS times in a row"
+        log "waking the Kindle to reconnect (Wi-Fi failures in a row: $FAILS)"
         if wake_up; then
             WOKE=1
         else
@@ -131,11 +135,15 @@ else
         fi
     fi
     if wifi_connect; then
-        rm -f "$DASH_RUN/wifi_failures"
         fetch && OK=1
     else
-        echo $((FAILS + 1)) > "$DASH_RUN/wifi_failures"
+        NO_NETWORK=1
         log "Wi-Fi did not connect within ${WIFI_TIMEOUT}s ($WIFI_STATE)"
+    fi
+    if [ "$NO_NETWORK" = 1 ]; then
+        echo $((FAILS + 1)) > "$DASH_RUN/wifi_failures"
+    else
+        rm -f "$DASH_RUN/wifi_failures"
     fi
     if [ "$WOKE" = 1 ]; then
         if back_to_sleep; then

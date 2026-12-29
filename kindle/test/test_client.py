@@ -210,6 +210,10 @@ done
 echo "$url" >> "$FAKE/urls.log"
 echo "curl" >> "$FAKE/calls.log"
 [ -f "$FAKE/curl_delay" ] && sleep "$(cat "$FAKE/curl_delay")"
+if [ -f "$FAKE/curl_no_network" ]; then
+    echo "curl: (7) Failed to connect" >&2
+    exit 7
+fi
 if [ -f "$FAKE/curl_fail" ]; then
     echo "curl: (22) The requested URL returned error: 503 for $url" >&2
     exit 22
@@ -271,7 +275,7 @@ class ClockFunctions(unittest.TestCase):
         for d in (self.run_dir, self.fake / "props", self.fakebin):
             d.mkdir(parents=True)
         shutil.copytree(CLOCK_DIR, self.run_dir / "clock")
-        (self.run_dir / "config.sh").write_text('SCHEDULE="06:00-10:00=10 10:00-22:00=30 22:00-06:00=120"\n')
+        (self.run_dir / "config.sh").write_text('CLOCK_OFF=""\n')  # on all night, unless a test says otherwise
         for name, body in (("lipc-set-prop", FAKE_SET), ("fbink", FAKE_FBINK)):
             p = self.fakebin / name
             p.write_text(body)
@@ -389,6 +393,66 @@ class ClockFunctions(unittest.TestCase):
                 for clock, expected in (("1", "00:00"), ("0", "01:00")):
                     self.run_at(epoch(2026, 10, 9, 23, 30), script.replace("$C", clock), shell)
                     self.assertEqual((self.run_dir / "out").read_text().strip(), expected, f"CLOCK={clock}")
+
+    def test_off_overnight(self):
+        x1, x2, x3, x4 = self.xs
+        v = clock_values()
+        no_clock = f"paste noclock x={v['NOCLOCK_X']} y={v['NOCLOCK_Y']}"
+        no_time = f"paste notime x={v['NOTIME_X']} y={v['NOTIME_Y']}"
+        (self.run_dir / "dashboard.png").write_bytes(b"image")
+        config = ""  # the defaults: off from 23:00 to 06:00
+        (self.run_dir / "config.sh").write_text(config)
+        wake = "set com.lab126.powerd rtcWakeup"
+        for name, shell in SHELLS:
+            with self.subTest(shell=name):
+                (self.run_dir / "log.txt").unlink(missing_ok=True)
+                (self.run_dir / "offline_since").unlink(missing_ok=True)
+                shown = self.run_dir / "clock_shown"
+                shown.write_text("2 2 5 9\n")
+                (self.run_dir / "next_epoch").write_text(str(epoch(2026, 12, 30, 0, 0)))
+                # 22:59: still on, and wakes at 23:00 to take it away.
+                self.assertEqual(self.run_at(epoch(2026, 12, 29, 22, 59, 5), "draw_clock; set_wake_timer", shell), [f"{wake} 55"])
+                # 23:00: gone, with its label. Then no wake until the refresh at midnight.
+                calls = self.run_at(epoch(2026, 12, 29, 23, 0, 0), "draw_clock; draw_clock; set_wake_timer", shell)
+                self.assertEqual(calls, [no_clock, no_time, f"{wake} 3600"])
+                self.assertEqual(self.shown(), ["off"])
+                self.assertIn("clock: off until 06:00", self.log())
+                # Moments before 23:00: taken away early, like the digits.
+                shown.write_text("2 2 5 9\n")
+                calls = self.run_at(epoch(2026, 12, 29, 22, 59, 50), "set_wake_timer", shell)
+                self.assertEqual(calls, [no_clock, no_time, f"{wake} 3610"])
+                # A refresh in the night draws the new image, without its time.
+                (self.run_dir / "next_epoch").write_text(str(epoch(2026, 12, 30, 4, 0)))
+                calls = self.run_at(epoch(2026, 12, 30, 2, 0, 12), "show_dashboard; set_wake_timer", shell)
+                self.assertRegex(calls[0], "^draw ")
+                self.assertEqual(calls[1:], [no_clock, no_time, f"{wake} 7188"])
+                # With updates failing, the offline note stays in the label's place.
+                (self.run_dir / "offline_since").write_text(str(epoch(2026, 12, 30, 2, 0)))
+                calls = self.run_at(epoch(2026, 12, 30, 2, 1), "show_dashboard", shell)
+                self.assertEqual(calls[1:], offline_pastes("02:00") + [no_clock])
+                (self.run_dir / "offline_since").unlink()
+                # It comes back at 06:00 even if no refresh is due then.
+                (self.run_dir / "next_epoch").write_text(str(epoch(2026, 12, 30, 7, 0)))
+                self.assertEqual(self.run_at(epoch(2026, 12, 30, 5, 30), "set_wake_timer", shell), [f"{wake} 1800"])
+                self.assertEqual(self.run_at(epoch(2026, 12, 30, 5, 59, 30), "draw_clock", shell), [])
+                calls = self.run_at(epoch(2026, 12, 30, 6, 0, 1), "draw_clock", shell)
+                self.assertRegex(calls[0], "^draw ")
+                self.assertEqual(calls[1:], [f"digit 0 x={x1}", f"digit 6 x={x2}", f"digit 0 x={x3}", f"digit 0 x={x4}"])
+                self.assertEqual(self.shown(), ["0", "6", "0", "0"])
+                # Switched off (or not understood): on all night, as before.
+                for value in ("", "never", "23:00", "23:00-6am"):
+                    (self.run_dir / "config.sh").write_text(config + f'CLOCK_OFF="{value}"\n')
+                    shown.write_text("0 1 5 9\n")
+                    calls = self.run_at(epoch(2026, 12, 30, 2, 0, 5), "draw_clock; set_wake_timer", shell)
+                    self.assertEqual(calls[-1], f"{wake} 55", value)
+                    self.assertEqual(self.shown(), ["0", "2", "0", "0"], value)
+                # Hours that don't cross midnight work too.
+                (self.run_dir / "config.sh").write_text(config + 'CLOCK_OFF="1:00-5:30"\n')
+                script = 'clock_hidden "$NOW" && echo "$HIDDEN_MINS" > "$DASH_RUN/out" || echo no > "$DASH_RUN/out"'
+                for h, mi, expected in ((0, 59, "no"), (1, 0, "270"), (5, 29, "1"), (5, 30, "no"), (23, 30, "no")):
+                    self.run_at(epoch(2026, 12, 30, h, mi), script, shell)
+                    self.assertEqual((self.run_dir / "out").read_text().strip(), expected, (h, mi))
+                (self.run_dir / "config.sh").write_text(config)
 
 BUSYBOX_APPLETS = "cat cp cut date dd head mkdir mv rm rmdir sed setsid sleep tail tr wc md5sum".split()
 
@@ -628,6 +692,8 @@ class Simulation(unittest.TestCase):
                 self.stuck_wifi_scenario()
 
     def stuck_wifi_scenario(self):
+        with open(self.home / "config.sh", "a") as f:
+            f.write("WAKE_TO_RECONNECT=0\n")
         self.props({"com.lab126.wifid.currentEssid": "HomeNet"})
         self.ctl("start")
         self.wait_for(lambda: "curl" in self.calls() and self.update_idle(), what="first fetch")
@@ -710,17 +776,15 @@ class Simulation(unittest.TestCase):
         self.mark = len(self.log_text())
 
         # Wi-Fi stuck in a way only a restart while awake clears: the first
-        # update fails, the second restarts Wi-Fi asleep and fails too.
+        # update fails.
         (self.fake / "wifi_stuck").write_text("")
         (self.fake / "wifi_stuck_asleep").write_text("")
         calls = self.timer_update("first failure")
         self.assertNotIn("set com.lab126.wifid enable 0", calls)
-        calls = self.timer_update("restart while asleep")
-        self.assertIn("set com.lab126.wifid enable 0", calls)
         self.assertNotIn("set com.lab126.powerd wakeUp 1", calls)
-        self.assertEqual(self.wifi_failures(), 2)
+        self.assertEqual(self.wifi_failures(), 1)
 
-        # The third wakes the Kindle, reconnects, fetches, puts it back to
+        # The next wakes the Kindle, reconnects, fetches, puts it back to
         # sleep and redraws, without the daemon treating the wake as a reader.
         calls = self.timer_update("wake to reconnect")
         order = [
@@ -741,12 +805,12 @@ class Simulation(unittest.TestCase):
         self.assertTrue(any("rtcWakeup" in c for c in after))
         self.assertEqual((self.fake / "props" / "com.lab126.powerd.state").read_text(), "screenSaver")
         log = self.log_text()
-        self.assertIn("waking the Kindle to reconnect, as Wi-Fi has failed 2 times in a row", log)
+        self.assertIn("waking the Kindle to reconnect (Wi-Fi failures in a row: 1)", log)
         self.assertIn("event outOfScreenSaver (state active)", log)
         self.assertIn("back to sleep after waking to reconnect", log)
         self.assertNotIn("stopped the running update", log)
         self.assertNotIn("interrupted", log)
-        self.assertEqual(self.wifi_failures(), 2)
+        self.assertEqual(self.wifi_failures(), 1)
         self.assertFalse((self.run_dir / "offline_since").exists())
         self.assertFalse((self.run_dir / "wifi_failures").exists())
         self.assertFalse((self.run_dir / "waking").exists())
@@ -755,11 +819,25 @@ class Simulation(unittest.TestCase):
         # Stuck again within the hour: no second wake yet.
         (self.fake / "wifi_stuck").write_text("")
         self.timer_update("failure after recovery")
-        self.timer_update("restart after recovery")
         calls = self.timer_update("wake held back")
+        self.assertIn("set com.lab126.wifid enable 0", calls)
         self.assertNotIn("set com.lab126.powerd wakeUp 1", calls)
         self.assertIn("not waking the Kindle to reconnect again until", self.log_text())
-        self.assertEqual(self.wifi_failures(), 5)
+        self.assertEqual(self.wifi_failures(), 3)
+
+        # An hour later: an error from the Worker isn't Wi-Fi's fault, so no
+        # wake. "Connected" but unable to reach anything is.
+        for name in ("wifi_stuck", "wifi_stuck_asleep"):
+            (self.fake / name).unlink(missing_ok=True)
+        self.timer_update("recovery")
+        for flag, wakes in (("curl_fail", False), ("curl_no_network", True)):
+            (self.run_dir / "last_wake").write_text("0")
+            (self.fake / flag).write_text("")
+            self.timer_update(flag)
+            (self.fake / flag).unlink()
+            calls = self.timer_update(f"after {flag}")
+            self.assertEqual("set com.lab126.powerd wakeUp 1" in calls, wakes, flag)
+            self.assertIn("curl", calls)
 
     def test_falls_back_to_kindle_curl(self):
         # A bundled binary that can't run (e.g. wrong CPU) means using the Kindle's curl.
@@ -840,9 +918,10 @@ class Simulation(unittest.TestCase):
                 self.use_shell(name, shell)
                 self.clock_scenario()
 
-    def clock_on(self, extra=""):
+    def clock_on(self, extra="", off=""):
+        # On all night by default, so the tests pass whatever the time is now.
         cfg = self.home / "config.sh"
-        cfg.write_text(cfg.read_text().replace("CLOCK=0", "CLOCK=1") + extra)
+        cfg.write_text(cfg.read_text().replace("CLOCK=0", "CLOCK=1") + f'CLOCK_OFF="{off}"\n' + extra)
 
     def digits(self):
         return [c for c in self.calls() if c.startswith("digit")]
@@ -883,7 +962,7 @@ class Simulation(unittest.TestCase):
         # Clock wake, no refresh due, and readyToSuspend straight after: deep
         # sleep is held off briefly, the digits are redrawn, Wi-Fi stays off.
         self.clear_calls()
-        (self.run_dir / "clock_shown").write_text("9 9 9 9\n")  # as if the screen showed 99:99
+        (self.run_dir / "clock_shown").write_text("x x x x\n")  # matches no digit, so all four are redrawn
         self.props({"com.lab126.powerd.state": "screenSaver"})
         self.event("wakeupFromSuspend 0")
         self.props({"com.lab126.powerd.state": "readyToSuspend"})
@@ -917,10 +996,56 @@ class Simulation(unittest.TestCase):
         self.event("goingToScreenSaver 1")
         self.wait_for(lambda: len(self.digits()) >= 4, what="clock drawn on sleep")
         self.clear_calls()
-        (self.run_dir / "clock_shown").write_text("9 9 9 9\n")
+        (self.run_dir / "clock_shown").write_text("x x x x\n")
         self.wait_for(lambda: len(self.digits()) >= 4, timeout=5, what="clock redrawn by the periodic check")
         self.assert_clock_shows_now()
         self.assertNotIn("curl", self.calls())
+
+    def test_clock_off_for_the_night(self):
+        for name, shell in SHELLS:
+            with self.subTest(shell=name):
+                if name != SHELLS[0][0]:
+                    self.tearDown()
+                    self.setUp()
+                self.use_shell(name, shell)
+                self.clock_off_scenario()
+
+    def clock_off_scenario(self):
+        # CLOCK_OFF hours around the time now: started an hour ago, two to go.
+        now = datetime.now(LONDON)
+        off = "-".join((now + timedelta(hours=h)).strftime("%H:%M") for h in (-1, 2))
+        self.clock_on(off=off)
+        self.ctl("start")
+        self.wait_for(lambda: "curl" in self.calls() and self.update_idle(), what="first fetch")
+        self.clear_calls()
+        self.props({"com.lab126.powerd.state": "screenSaver"})
+        self.event("goingToScreenSaver 1")
+        shown = self.run_dir / "clock_shown"
+        self.wait_for(lambda: shown.exists() and shown.read_text().strip() == "off", what="clock taken away")
+        calls = self.calls()
+        self.assertEqual(self.digits(), [])
+        self.assertEqual([c.split()[1] for c in calls if c.startswith("paste")], ["noclock", "notime"])
+
+        # About to suspend: the next wake is the refresh, not the next minute.
+        self.clear_calls()
+        due = int(time.time()) + 1500
+        (self.run_dir / "next_epoch").write_text(str(due))
+        self.props({"com.lab126.powerd.state": "readyToSuspend"})
+        self.event("readyToSuspend 5")
+        self.wait_for(lambda: any("rtcWakeup" in c for c in self.calls()), what="wake timer")
+        secs = int([c for c in self.calls() if "rtcWakeup" in c][-1].split()[-1])
+        self.assertTrue(1480 <= secs <= 1500, secs)
+
+        # The refresh fetches and draws, and the clock stays away.
+        self.clear_calls()
+        (self.run_dir / "next_epoch").write_text(str(int(time.time())))
+        self.props({"com.lab126.powerd.state": "screenSaver"})
+        self.event("wakeupFromSuspend 0")
+        self.wait_for(lambda: "curl" in self.calls() and self.update_idle(), what="night refresh")
+        self.assertTrue(any(c.startswith("draw") for c in self.calls()))
+        self.assertIn("noclock", " ".join(self.calls()))
+        self.assertEqual(self.digits(), [])
+        self.assertEqual(shown.read_text().strip(), "off")
 
     def test_start_without_config(self):
         (self.home / "config.sh").unlink()
